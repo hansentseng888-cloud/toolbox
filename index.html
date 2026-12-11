@@ -104,6 +104,41 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numer
 .tool .ar{margin-left:auto;color:var(--mute);font-size:22px}
 </style>
 
+<style>
+#tbx .card h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#tbx .card h2 small{font-weight:400;color:var(--mute);font-size:12px}
+#tbx label.f{margin:10px 0 4px}
+#tbx .note{font-size:13px;color:var(--mute);line-height:1.5;margin-top:8px}
+#tbx .pills{display:flex;gap:6px;flex-wrap:wrap}
+#tbx .pills button{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:8px 14px;font-size:14px;min-height:40px;cursor:pointer}
+#tbx .pills button.on{background:var(--sun);color:#fff;border-color:var(--sun)}
+#tbx .btnrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}#tbx .btnrow:empty{display:none}#tbx .btnrow .btn{flex:1 1 140px}
+#tbx .pad{width:100%;height:190px;border:2px dashed #9fb0c2;border-radius:12px;background:#fff;touch-action:none;display:block}
+#tbx .pad.sm{height:130px}
+#tbx .padbar{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);margin-top:4px}
+#tbx .padbar button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;font-size:13px;min-height:36px;cursor:pointer}
+#tbx .chips{display:flex;flex-wrap:wrap;gap:6px}
+#tbx .chips button{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:7px 11px;font-size:13px;line-height:1.3;text-align:left;cursor:pointer}
+#tbx .chips button.on{background:var(--sun);color:#fff;border-color:var(--sun)}
+#tbx .alc-bad{background:light-dark(#fde4e4,#3a1a1a);color:var(--ng);border:1px solid #f3b3b3;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:700;margin-top:6px}
+#tbx .sgv{border-top:1px solid var(--line);padding:8px 0}#tbx .sgv b{font-size:14px}
+#tbx .sgl{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#tbx .sgi{border:1px solid var(--line);border-radius:8px;padding:3px;width:92px;text-align:center;font-size:11px;color:#555;position:relative;background:#fff}
+#tbx .sgi img{width:100%;height:38px;object-fit:contain;display:block}
+#tbx .sgi.bad{border-color:var(--ng);background:#fff5f5}
+#tbx .sgi button{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;border:0;background:#c62828;color:#fff;font-size:12px;line-height:22px;padding:0;cursor:pointer}
+#tbx .counter{display:flex;gap:8px;margin-top:8px}
+#tbx .counter div{flex:1;background:var(--bg);border-radius:10px;padding:8px;text-align:center;font-size:12px;color:var(--mute)}
+#tbx .counter b{display:block;font-size:22px;color:var(--ink)}
+#tbx .thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+#tbx .thumbs figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;cursor:zoom-in}
+#tbx .thumbs img{width:100%;display:block}
+#tbx .thumbs figcaption{font-size:11px;text-align:center;padding:4px;color:#555}
+#tbx .live img{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:8px;background:#fff}
+#tbx details.read summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
+#tbx details.read ol{padding-left:20px;font-size:13px;line-height:1.6;margin:4px 0}
+#tbx details.read li{margin-bottom:4px}
+</style>
 <style media="print">
 @page{size:A4;margin:12mm}
 body{background:#fff!important;color:#000!important}
@@ -560,7 +595,7 @@ const app=$('#app');
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 
 /* ========== 本機資料庫（IndexedDB） ========== */
-const KEYS=['settings','daily','checks','inspects','defects','plans','boq','logs'];
+const KEYS=['settings','daily','checks','inspects','defects','plans','boq','logs','tbx'];const OBJK=['settings','tbx'];
 const S={};
 const DB={db:null,
  async open(){try{this.db=await new Promise((res,rej)=>{const r=indexedDB.open('xuyuan-toolbox',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){this.db=null}},
@@ -579,7 +614,8 @@ const IC={
  rebar:'<path d="M4 20L20 4M7 20L20 7M4 17L17 4M5 9l2 2M9 5l2 2M13 13l2 2M17 9l2 2"/>',
  log:'<path d="M5 3h12l2 2v16H5zM8 8h8M8 12h8M8 16h4M15 15l2 2 3-4"/>',
  chart:'<path d="M3 21h18M5 18c4 0 5-2 7-7s4-7 8-7M5 14h4M12 9h3"/>',
- backup:'<path d="M12 3v12M7 10l5 5 5-5M4 17v4h16v-4"/>'};
+ backup:'<path d="M12 3v12M7 10l5 5 5-5M4 17v4h16v-4"/>',
+ meet:'<path d="M4 15a8 8 0 0116 0M2 15h20v3H2zM12 7v4M8.5 8.5l1.5 2.5M15.5 8.5L14 11"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 
 /* ========== 路由 ========== */
@@ -652,8 +688,9 @@ function sigPad(canvas,obj,key){const ctx=canvas.getContext('2d');const fit=()=>
 /* ========== 首頁 ========== */
 const TOOLS=[
  ['daily','daily','工地每日紀錄','天氣、出工人數、機具、今日施作、異常與照片，可匯出 Excel(CSV) 與列印'],
+ ['toolbox','meet','工具箱會議','危害因素告知單、每日酒測紀錄表・勞工手寫簽名・中文／中印版・PDF 與圖片分享'],
  ['checks','check','施工自主檢查表','6 種工項範本、★停留檢查點、手寫簽名、照片紀錄、列印'],
- ['inspects','insp','查驗紀錄表','設計值／實測值、初驗／複驗、不合格項目一鍵轉缺失追蹤'],
+ ['inspects','insp','查驗紀錄表','設計值／實測值、初驗／複驗、施工照片、不合格一鍵轉缺失追蹤'],
  ['defects','defect','缺失改善追蹤','缺失集中管理、改善前後照片、改善通知單與一覽表列印'],
  ['plans','pin','平面圖巡查筆記','在平面圖上點位置記問題、拍照、追蹤處理狀態'],
  ['overlay','layer','疊圖比對','建築、結構、機電圖疊合著色，檢查位置衝突並輸出圖片'],
@@ -767,10 +804,14 @@ V.inspects=()=>{setTop('查驗紀錄表');const L=[...S.inspects].sort((a,b)=>b.
  <p class="mute">設計值請依核定之設計圖說及規範填寫；本表不預填任何設計數值。</p>`;
  $$('[data-t]').forEach(b=>b.onclick=()=>{const r={id:uid(),title:b.dataset.t==='自訂空白'?'':b.dataset.t,kind:'初驗',date:today(),location:'',inspector:'',rows:ITPL[b.dataset.t].map(n=>({n,d:'',a:'',res:''})),conclusion:''};S.inspects.push(r);save('inspects');go('insp-edit',r.id)});
  $$('.li[data-id]').forEach(e=>e.onclick=()=>go('insp-edit',e.dataset.id))};
-V['insp-edit']=()=>{const r=S.inspects.find(x=>x.id===P);if(!r)return go('inspects');setTop('查驗紀錄');
+function inspPhotoPages(r){const ph=r.rows.flatMap((x,i)=>(x.ph||[]).map(p=>({p,x,i})));let h='';
+ for(let k=0;k<ph.length;k+=3)h+=`<div class="pg">${metaHead('查驗照片紀錄表',`<span>${esc(r.title)}（${esc(r.kind)}）・${esc(r.location)}</span><span>查驗日期：${esc(r.date)}</span><span>第 ${k/3+1}／${Math.ceil(ph.length/3)} 頁</span>`)}<table>${ph.slice(k,k+3).map(o=>`<tr><td style="width:62%"><img src="${o.p}" style="width:100%;max-height:75mm;object-fit:contain"></td><td>查驗項目：${o.i+1}. ${esc(o.x.n)}<br>設計值：${esc(o.x.d)}<br>實測值：${esc(o.x.a)}<br>判定：${esc(o.x.res)}<br>查驗日期：${esc(r.date)}</td></tr>`).join('')}</table></div>`;
+ return h}
+V['insp-edit']=()=>{const r=S.inspects.find(x=>x.id===P);if(!r)return go('inspects');setTop('查驗紀錄');r.rows.forEach(x=>{if(!x.ph)x.ph=[]});
  const draw=()=>{app.innerHTML=`<div class="card"><div class="grid2"><label class="f">查驗名稱<input data-k="title"></label><label class="f">查驗別<select data-k="kind"><option>初驗</option><option>複驗</option></select></label><label class="f">查驗日期<input type="date" data-k="date"></label><label class="f">查驗位置<input data-k="location"></label></div></div>
  ${r.rows.map((x,i)=>`<div class="card"><div class="row"><input style="flex:1" placeholder="查驗項目" value="${esc(x.n)}" data-f="n" data-i="${i}"><button class="btn s d" data-del="${i}" aria-label="刪除">×</button></div><div class="grid2" style="margin-top:6px"><input placeholder="設計值" value="${esc(x.d)}" data-f="d" data-i="${i}"><input placeholder="實測值" value="${esc(x.a)}" data-f="a" data-i="${i}"></div>
- <div class="row" style="margin-top:6px"><div class="seg" style="flex:1">${['合格','不合格','不適用'].map(v=>`<button type="button" class="${x.res===v?'on':''}" data-res="${i}" data-v="${v}">${v}</button>`).join('')}</div>${x.res==='不合格'?`<button class="btn s" data-df="${i}">轉缺失追蹤</button>`:''}</div></div>`).join('')}
+ <div class="row" style="margin-top:6px"><div class="seg" style="flex:1">${['合格','不合格','不適用'].map(v=>`<button type="button" class="${x.res===v?'on':''}" data-res="${i}" data-v="${v}">${v}</button>`).join('')}</div>${x.res==='不合格'?`<button class="btn s" data-df="${i}">轉缺失追蹤</button>`:''}</div>
+ <div class="row" style="margin-top:6px"><button class="btn s" data-ip="${i}">📷 施工照片 ${x.ph.length}/3</button></div>${x.ph.length?photoGrid(x.ph,'data-dph="'+i+'" data-pi'):''}</div>`).join('')}
  <button class="btn s" id="add" style="margin-bottom:12px">＋ 查驗項目</button>
  <div class="card"><label class="f">查驗結論<textarea data-k="conclusion"></textarea></label><label class="f">查驗人員<input data-k="inspector"></label></div>
  <div class="row"><button class="btn p" id="sv">儲存</button><button class="btn" id="pr">預覽・PDF・分享</button><button class="btn d" id="del" style="margin-left:auto">刪除</button></div>`;
@@ -778,10 +819,12 @@ V['insp-edit']=()=>{const r=S.inspects.find(x=>x.id===P);if(!r)return go('inspec
  $$('[data-f]').forEach(i=>i.oninput=()=>{r.rows[i.dataset.i][i.dataset.f]=i.value});
  $$('[data-res]').forEach(b=>b.onclick=()=>{const x=r.rows[b.dataset.res];x.res=x.res===b.dataset.v?'':b.dataset.v;save('inspects');draw()});
  $$('[data-del]').forEach(b=>b.onclick=()=>{r.rows.splice(b.dataset.del,1);save('inspects');draw()});
- $$('[data-df]').forEach(b=>b.onclick=()=>{const x=r.rows[b.dataset.df];newDefect({source:'查驗：'+r.title+'（'+r.kind+'）',location:r.location,desc:x.n+'　設計值 '+(x.d||'—')+'／實測值 '+(x.a||'—')})});
- $('#add').onclick=()=>{r.rows.push({n:'',d:'',a:'',res:''});draw()};
+ $$('[data-df]').forEach(b=>b.onclick=()=>{const x=r.rows[b.dataset.df];newDefect({source:'查驗：'+r.title+'（'+r.kind+'）',location:r.location,desc:x.n+'　設計值 '+(x.d||'—')+'／實測值 '+(x.a||'—'),before:(x.ph||[]).slice()})});
+ $$('[data-ip]').forEach(b=>b.onclick=async()=>{const x=r.rows[b.dataset.ip];if(x.ph.length>=3)return toast('每項最多 3 張');await addPhotos(x.ph,3);save('inspects');draw()});
+ $$('[data-pi]').forEach(b=>b.onclick=()=>{r.rows[b.dataset.dph].ph.splice(b.dataset.pi,1);save('inspects');draw()});
+ $('#add').onclick=()=>{r.rows.push({n:'',d:'',a:'',res:'',ph:[]});draw()};
  $('#sv').onclick=()=>{save('inspects');toast('已儲存')};
- $('#pr').onclick=()=>{save('inspects');printHTML(metaHead((r.title||'')+' 查驗紀錄表',`<span>查驗別：${esc(r.kind)}</span><span>位置：${esc(r.location)}</span><span>日期：${esc(r.date)}</span>`)+`<table><tr><th style="width:6%">項次</th><th>查驗項目</th><th>設計值</th><th>實測值</th><th style="width:12%">判定</th></tr>${r.rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.n)}</td><td>${esc(x.d)}</td><td>${esc(x.a)}</td><td>${esc(x.res)}</td></tr>`).join('')}</table><table><tr><th style="width:18%">查驗結論</th><td style="white-space:pre-wrap">${esc(r.conclusion)}</td></tr><tr><th>查驗人員</th><td class="sig">${esc(r.inspector)}</td></tr></table>`)};
+ $('#pr').onclick=()=>{save('inspects');printHTML(metaHead((r.title||'')+' 查驗紀錄表',`<span>查驗別：${esc(r.kind)}</span><span>位置：${esc(r.location)}</span><span>日期：${esc(r.date)}</span>`)+`<table><tr><th style="width:6%">項次</th><th>查驗項目</th><th>設計值</th><th>實測值</th><th style="width:12%">判定</th></tr>${r.rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.n)}</td><td>${esc(x.d)}</td><td>${esc(x.a)}</td><td>${esc(x.res)}</td></tr>`).join('')}</table><table><tr><th style="width:18%">查驗結論</th><td style="white-space:pre-wrap">${esc(r.conclusion)}</td></tr><tr><th>查驗人員</th><td class="sig">${esc(r.inspector)}</td></tr></table>`+inspPhotoPages(r))};
  $('#del').onclick=async()=>{if(await ask('刪除這筆查驗紀錄？','刪除')){S.inspects=S.inspects.filter(x=>x!==r);save('inspects');go('inspects')}}};
  draw();app.oninput=()=>save('inspects')};
 
@@ -944,6 +987,380 @@ V.sched=()=>{setTop('施工進度 S 曲線');
  const ro=new ResizeObserver(draw);ro.observe(svg);
  $('#pr').onclick=()=>printHTML(metaHead('工程進度表',`<span>統計日期：${statDate}</span><span>計畫進度：${pl==null?'—':pl.toFixed(2)}%</span><span>實際進度：${ac.toFixed(2)}%</span><span>差異：${pl==null?'—':(ac-pl).toFixed(2)}%</span>`)+`<div style="border:1px solid #000;padding:2mm;margin-bottom:4mm">${svg.outerHTML.replace('style="position:absolute;inset:0;width:100%;height:100%"','viewBox="0 0 '+svg.clientWidth+' '+svg.clientHeight+'" width="660" height="'+Math.round(660*svg.clientHeight/svg.clientWidth)+'" style="width:100%;height:auto;color:#000;display:block"')}</div><table><tr><th>項次</th><th>項目</th><th>權重%</th><th>預定開始</th><th>預定完成</th><th>累計完成%</th></tr>${S.boq.map(b=>{const tot=S.boq.reduce((s,x)=>s+amt(x),0);return `<tr><td>${esc(b.code)}</td><td>${esc(b.name)}</td><td style="text-align:right">${tot?(amt(b)/tot*100).toFixed(2):''}</td><td>${esc(b.start)}</td><td>${esc(b.end)}</td><td style="text-align:right">${num(b.qty)?(Math.min(1,cumQty(b.id,statDate)/num(b.qty))*100).toFixed(1):''}</td></tr>`}).join('')}</table>`)};
 
+/* ========== 工具箱會議：危害因素告知單／每日酒測紀錄表（移植自「工地通」原型） ========== */
+{
+const $i=id=>document.getElementById(id);
+const CO0='旭源營造工程股份有限公司', PROJ0='金像電子中壢五廠廠房新建工程';
+let CO=CO0, PROJ_FULL=PROJ0;
+const VENDORS0=[["旭源","工務部"],["士方","點工"],["禾運","點工"],["秦朗","土方"],["新建雄","鋼筋"],["木川","模板"],["今元泰","壓送"],["永龍","機電"],["禹丞","水車"],["富興","鷹架"],["泰榮","圍籬"],["綠第","景觀"],["易呈","粉光"],["兆昌","放樣"],["銓修","輕隔間"],["維家","紅火蟻"],["公司工","旭源"],["動次","開工"],["信興","點井"],["叡典","油漆"],["新光","保全"],["信連","吊卡"],["國弘","投影機"],["杰林","美化帆布"],["順億","點工"],["銘興","預壘樁"],["駿宇","施工架"],["上穩","勞安"],["邑典","安全支撐"],["勝湘","園藝"],["日泰","切割植筋"],["鼎祐","安全觀測"],["營豐","營建廢棄物"],["實毅","鐵工"]];
+const RECENT0=["旭源","士方","秦朗","邑典"];
+const vendorsAll=()=>[...VENDORS0,...(S.settings.tbxVendors||[])];
+const vmap=()=>Object.fromEntries(vendorsAll());
+const WORKS_ZH=['高架作業','動火作業','組模、拆模','木料切割','施工架組立、拆卸','鋼筋組配','氣體切割','電焊','土方開挖','臨時水電','吊裝、搬運','點井','安全支撐架設','混凝土澆置作業','安全觀測','安全設施','環境清潔','其他'];
+const WORKS_ID=['pekerjaan di ketinggian','pekerjaan panas','pasang/bongkar bekisting','pemotongan kayu','pasang/bongkar perancah','perakitan tulangan','pemotongan gas','las listrik','penggalian tanah','air/listrik sementara','angkat/pindah barang','dewatering','penyangga tanah','pengecoran beton','pemantauan keselamatan','fasilitas keselamatan','kebersihan lingkungan','lain-lain'];
+const HAZ_ZH=['墜落滾落','物體飛落','物體倒塌、崩塌','不當動作','感電','火災、爆炸','異常出水','缺氧','溺水','被撞、衝撞','跌倒','被切、割、擦傷','被捲、夾','其他'];
+const HAZ_ID=['jatuh/terguling','benda jatuh/terlempar','roboh/runtuh','tindakan tidak aman','tersengat listrik','kebakaran/ledakan','air keluar tidak normal','kurang oksigen','tenggelam','tertabrak/terbentur','terpeleset/jatuh','terpotong/lecet','terlilit/terjepit','lain-lain'];
+const PROMO_ZH=['進入工區一律戴安全帽並攜妥頭帶。','嚴禁攜帶及飲用含有酒精成分之飲料，酒後禁止進入工區內施工。','嚴禁在工區內外隨意大小便。','注意高架及開口邊緣之安全防護，並於鋼構、安全支撐、施工架上移動時隨身攜帶及使用安全帶等防護措施，嚴禁於施工架上置料及拆除相關安衛措施。','使用電線需架高及絕緣包覆，且不得裸接、泡水。','協力廠商之安衛人員應確實依職業安全衛生相關法規巡查工區之安衛事項，並將缺失確實回報，以利安衛管理維護及確保施工人員生命、財產。','高溫環境下作業勞工需注意水份補充，低溫環境下作業需注意個人保暖。','非法外勞不得入場。','各項作業相關規定，請參閱各項作業檢查單。','其他說明事項以口頭告知。'];
+const PROMO_BI=[['進入工區一律戴安全帽並攜妥頭帶。','Wajib memakai helm keselamatan dan membawa atau memakai tali dagu saat masuk area kerja.'],['嚴禁攜帶及飲用含有酒精成分之飲料，酒後禁止進入工區內施工。','Dilarang membawa atau minum alkohol. Setelah minum alkohol dilarang masuk area kerja.'],['嚴禁在工區內外隨意大小便。','Dilarang buang air sembarangan di dalam maupun sekitar area kerja.'],['注意高架及開口邊緣之安全防護，移動時應使用安全帶等防護措施，嚴禁置料及拆除安衛措施。','Perhatikan pengaman kerja tinggi dan tepi bukaan; gunakan alat pelindung jatuh. Dilarang menaruh material atau melepas fasilitas K3.'],['使用電線需架高及絕緣包覆，且不得裸接、泡水。','Kabel harus ditinggikan dan diberi isolasi; dilarang sambungan terbuka atau terendam air.'],['協力廠商之安衛人員應依職安衛法規巡查並回報缺失。','Petugas K3 kontraktor harus inspeksi sesuai peraturan dan melaporkan temuan.'],['高溫作業注意補水，低溫作業注意保暖。','Saat panas cukup minum; saat dingin jaga kehangatan tubuh.'],['非法外勞不得入場。','Pekerja asing ilegal dilarang masuk.'],['各項作業相關規定，請參閱各項作業檢查單。','Lihat daftar pemeriksaan pekerjaan terkait.'],['其他說明事項以口頭告知。','Hal lain disampaikan secara lisan.']];
+const CM_ZH=['勞工從事電銲、乙炔熔接裝置從事金屬之熔接、熔斷或加熱之作業時，應設置安全面罩及防護手套，並使勞工確實戴用及訓練合格操作，且乙炔發生器應加裝防止逆流或回火安全裝置。','協力廠商使用之器具、材料須符合CNS規定，不得於潮濕環境使用臨時用電，並依規定辦理。','協力廠商對於電銲作業使用之焊接柄，應有相當之絕緣耐力及耐熱性，電焊機應配置自動電擊防止裝置，金屬外殼等非帶電部份應予接地，設置漏電斷路，迴路不可以其他鐵件代替。','協力廠商對於熔斷、熔接金屬之加熱、加工及其他須使用明火作業，應事先清除四周之物品，並確認無危險之虞，應設置滅火器、滅火毯等，必要時應派人監視；不可以氧氣供為通風或換氣之用途。','協力廠商對於坑內、地面下或密閉內部作業，應做環境測定，設置適當之機械通風設備，以避免缺氧情況發生。','對於高度超過1.5公尺以上之作業場所，應有使勞工能安全上下的設備。','協力廠商對於堆置物料，為防止倒坍或滾落，應採取繩索綑綁、護網、檔樁、限制高度或變更堆積等必要措施，並禁止與作業無關人員進入該場所。','鋼構組配等高度2公尺以上之高架作業場所，應設置安全護欄、安全網、安全母索及護籠爬梯等防墜設施；作業人員需確實勾掛安全帶。','超過2公尺高架作業、近開口作業、使用高空作業車等等有墜落之虞作業須使用背負式安全帶並確實勾掛。','酗酒、宿醉、疾病、情緒不穩定或自覺不適等生理狀況不良者，禁止作業。','從事高空作業時，應減少作業時間，連續工作2小時，給予適當之休息時間。','模板支柱、斜撐、水平繫條、墊木等應依規定構築牢固，避免澆置混凝土時，發生坍塌事故。','圓鋸機、研磨機、砂輪機使用時，禁止取下護罩。','挖土機作業期間需增填營建機械之故障排除指定專人負責及指揮作業負責人並簽名。每日作業前提供營建車輛自檢表給工班檢查並簽名。','各承攬商務必訂定安全衛生守則並依規定向主管機關通報。'];
+const CM_BI=[['勞工從事電銲、乙炔熔接、熔斷或加熱作業，應設安全面罩、防護手套，並由訓練合格者操作；乙炔發生器應有防逆流或回火裝置。','Untuk pengelasan, pemotongan, atau pemanasan logam, sediakan pelindung wajah dan sarung tangan; pekerjaan dilakukan oleh pekerja terlatih; asetilena wajib memiliki alat pencegah aliran atau api balik.'],['器具、材料須符合 CNS，不得於潮濕環境使用臨時用電，並依規定辦理。','Peralatan dan material harus memenuhi CNS; listrik sementara tidak boleh digunakan di lingkungan lembap dan harus sesuai aturan.'],['電銲焊接柄應具絕緣耐力及耐熱性；電焊機應有自動電擊防止裝置、接地及漏電斷路。','Pegangan las harus berisolasi dan tahan panas; mesin las harus dilengkapi pencegah sengatan otomatis, pembumian, dan pemutus arus bocor.'],['明火作業前應清除周圍物品、確認無危險，設滅火器或滅火毯，必要時派人監視；氧氣不可作通風換氣。','Sebelum pekerjaan api terbuka, bersihkan area, pastikan aman, sediakan APAR atau selimut api dan pengawas bila perlu; oksigen tidak boleh dipakai untuk ventilasi.'],['坑內、地下或密閉空間作業應做環境測定並設機械通風，避免缺氧。','Pekerjaan di lubang, bawah tanah, atau ruang tertutup wajib ukur lingkungan dan ventilasi mekanis untuk mencegah kurang oksigen.'],['高度超過 1.5 公尺以上作業場所，應有安全上下設備。','Tempat kerja lebih dari 1,5 m harus memiliki fasilitas naik-turun yang aman.'],['堆置物料應防倒坍或滾落，採綑綁、護網、檔樁、限高或變更堆積等措施，非相關人員禁止進入。','Material bertumpuk harus dicegah roboh atau terguling dengan ikatan, jaring, patok, batas tinggi, atau perubahan tumpukan; orang tidak terkait dilarang masuk.'],['2 公尺以上鋼構組配等高架作業，應設安全護欄、安全網、安全母索、護籠爬梯；人員須確實勾掛安全帶。','Pekerjaan struktur baja di atas 2 m harus ada pagar, jaring, lifeline, tangga berpelindung; pekerja wajib mengaitkan sabuk pengaman.'],['超過 2 公尺高架、近開口或高空作業車等有墜落之虞作業，須使用背負式安全帶並確實勾掛。','Untuk kerja tinggi di atas 2 m, dekat bukaan, atau dengan aerial lift, wajib memakai full body harness dan mengaitkannya.'],['酗酒、宿醉、疾病、情緒不穩或自覺不適者禁止作業。','Orang mabuk, masih terpengaruh alkohol, sakit, emosi tidak stabil, atau merasa tidak sehat dilarang bekerja.'],['高空作業應減少作業時間，連續工作 2 小時應給予適當休息。','Saat kerja di ketinggian, kurangi durasi kerja; setelah 2 jam berturut-turut berikan istirahat cukup.'],['模板支柱、斜撐、水平繫條、墊木等應依規定構築牢固，避免澆置混凝土時坍塌。','Penyangga bekisting, bracing, pengikat horizontal, dan alas harus kuat sesuai aturan agar tidak runtuh saat pengecoran.'],['圓鋸機、研磨機、砂輪機使用時，禁止取下護罩。','Saat memakai gergaji bundar, gerinda, atau roda gerinda, pelindung mesin dilarang dilepas.'],['挖土機作業期間應指定故障排除及指揮作業負責人並簽名；每日作業前提供營建車輛自檢表給工班檢查簽名。','Saat ekskavator bekerja, tunjuk penanggung jawab gangguan mesin dan pengarah kerja serta tanda tangan; sebelum kerja harian, regu memeriksa dan menandatangani daftar periksa kendaraan konstruksi.'],['各承攬商務必訂定安全衛生守則並依規定向主管機關通報。','Setiap kontraktor wajib menetapkan aturan K3 dan melapor kepada instansi berwenang sesuai peraturan.']];
+const DEF_WORKS=[6,7,8,10,12], DEF_HAZ=[0,1,2,4,5,9];
+
+let TB=null;
+function tbBlank(date){return{date,eng:'',loc:'',lang:'zh',thr:0,works:DEF_WORKS.slice(),haz:DEF_HAZ.slice(),sigs:[],boss:{d:null,s:null},out:['notice','alc']}}
+const RENAME={'崧聖/秦朗':'秦朗','建倫/邑典':'邑典','鎰鐽/新建雄':'新建雄'};
+function tbLoad(date){TB=(S.tbx&&S.tbx[date])||tbBlank(date);TB.sigs.forEach(x=>{if(RENAME[x.v])x.v=RENAME[x.v]})}
+function tbSave(){S.tbx[TB.date]=TB;save('tbx')}
+
+/* ---------- 簽名板 ---------- */
+function Pad(cv){
+  let ctx,drawing=false,last=null,dirty=false;
+  function size(){const r=cv.getBoundingClientRect();if(!r.width)return;const dpr=window.devicePixelRatio||1;
+    const keep=dirty?cv.toDataURL():null;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
+    ctx=cv.getContext('2d');ctx.scale(dpr,dpr);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#0a1a3a';ctx.lineWidth=2.6;
+    if(keep){const im=new Image();im.onload=()=>ctx.drawImage(im,0,0,r.width,r.height);im.src=keep}}
+  const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+  cv.addEventListener('pointerdown',e=>{if(!ctx)size();drawing=true;last=pt(e);cv.setPointerCapture(e.pointerId);ctx.beginPath();ctx.arc(last.x,last.y,1.2,0,7);ctx.fillStyle='#0a1a3a';ctx.fill();dirty=true;e.preventDefault()});
+  cv.addEventListener('pointermove',e=>{if(!drawing)return;const p=pt(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;e.preventDefault()});
+  const end=()=>{if(drawing){drawing=false;api.onend&&api.onend()}};
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('pointerleave',end);
+  const api={size,clear(){if(!ctx)size();if(ctx){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.restore()}dirty=false},
+    get dirty(){return dirty},
+    data(){const w=cv.width,h=cv.height,id=cv.getContext('2d').getImageData(0,0,w,h).data;let x0=w,y0=h,x1=0,y1=0;
+      for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){if(id[(y*w+x)*4+3]>20){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+      if(x1<=x0)return null;const pad=10;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w,x1+pad);y1=Math.min(h,y1+pad);
+      const sc=Math.min(1,420/(x1-x0));const o=document.createElement('canvas');o.width=Math.round((x1-x0)*sc);o.height=Math.round((y1-y0)*sc);
+      o.getContext('2d').drawImage(cv,x0,y0,x1-x0,y1-y0,0,0,o.width,o.height);return o.toDataURL('image/png')},
+    onend:null};
+  return api;
+}
+const PADS={};
+function paint(id,src){const cv=$i(id),im=new Image();im.onload=()=>{const r=cv.getBoundingClientRect();const ctx=cv.getContext('2d');const sc=Math.min(r.width/im.width,r.height/im.height,1);ctx.drawImage(im,(r.width-im.width*sc)/2,(r.height-im.height*sc)/2,im.width*sc,im.height*sc)};im.src=src}
+
+/* ---------- UI ---------- */
+function chipSet(id,labels,sel,key){
+  $i(id).innerHTML=labels.map((t,i)=>`<button type="button" class="${sel.includes(i)?'on':''}" data-i="${i}">${i+1}.${esc(t)}</button>`).join('');
+  $i(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;const a=TB[key];const k=a.indexOf(i);if(k<0)a.push(i);else a.splice(k,1);b.classList.toggle('on');tbSave()});
+}
+function tbRenderStatic(){
+  const bi=TB.lang==='id';
+  chipSet('tbWorks',WORKS_ZH.map((z,i)=>bi?`${z}（${WORKS_ID[i]}）`:z),TB.works,'works');
+  chipSet('tbHaz',HAZ_ZH.map((z,i)=>bi?`${z}（${HAZ_ID[i]}）`:z),TB.haz,'haz');
+  $i('tbPromo').innerHTML=(bi?PROMO_BI.map(p=>`<li>${p[0]}<br><i>${p[1]}</i></li>`):PROMO_ZH.map(p=>`<li>${p}</li>`)).join('');
+  $i('tbCounter').innerHTML=(bi?CM_BI.map(p=>`<li>${p[0]}<br><i>${p[1]}</i></li>`):CM_ZH.map(p=>`<li>${p}</li>`)).join('');
+  const t=(id,zh,idn)=>$i(id).textContent=bi?`${zh} / ${idn}`:zh;
+  t('lbSign','勞工簽名','Tanda tangan pekerja');t('lbVendor','廠商','Kontraktor');t('lbName','姓名（選填）','Nama');t('lbAlc','酒測值 mg/L','Nilai alkohol');
+  t('lbPad','請在框內簽名','Silakan tanda tangan di kotak');t('lbHint','手指直接簽名','Tanda tangan dengan jari');t('lbClear','清除重簽','Hapus');t('lbOK','✓ 確認簽名，填入表單','✓ Konfirmasi');
+  [...$i('tbLang').children].forEach(b=>b.classList.toggle('on',b.dataset.v===TB.lang));
+  [...$i('tbOut').children].forEach(b=>b.classList.toggle('on',TB.out.includes(b.dataset.v)));
+}
+function vendorOptions(){
+  const all=vendorsAll().map(v=>v[0]);const rec=RECENT0.filter(v=>all.includes(v));const rest=all.filter(v=>!rec.includes(v));
+  const used=[...new Set(TB.sigs.map(s=>s.v))];
+  const cur=$i('tbVendor').value;
+  $i('tbVendor').innerHTML='<option value="">選擇廠商…</option>'+[...new Set([...used,...rec])].map(v=>`<option>${esc(v)}</option>`).join('')+'<option disabled>──────────</option>'+rest.filter(v=>!used.includes(v)).map(v=>`<option>${esc(v)}</option>`).join('')+'<option value="__new">＋ 其他廠商（自行新增）…</option>';
+  if(cur&&cur!=='__new')$i('tbVendor').value=cur;
+}
+function addVendorDlg(){modal(`<h3 style="margin-bottom:12px">新增廠商</h3><label class="f">廠商名稱<input id="nvN"></label><label class="f">作業項目（工別）<input id="nvW" placeholder="例：鋼筋"></label><div class="row" style="justify-content:flex-end"><button class="btn" data-n>取消</button><button class="btn p" data-y>加入</button></div>`,(d,close)=>{
+  d.querySelector('[data-n]').onclick=()=>{close();$i('tbVendor').value=''};
+  d.querySelector('[data-y]').onclick=()=>{const n=$i('nvN').value.trim(),w=$i('nvW').value.trim();if(!n)return toast('請輸入廠商名稱');
+    if(!vendorsAll().some(v=>v[0]===n)){S.settings.tbxVendors=[...(S.settings.tbxVendors||[]),[n,w]];save('settings')}close();vendorOptions();$i('tbVendor').value=n}})}
+const isBad=s=>s.alc!==''&&s.alc!=null&&+s.alc>TB.thr;
+function tbRenderList(){
+  const g={};TB.sigs.forEach((s,i)=>{(g[s.v]=g[s.v]||[]).push([s,i])});const vm=vmap();
+  $i('tbList').innerHTML=TB.sigs.length?Object.entries(g).map(([v,arr])=>`<div class="sgv"><b>${esc(v)}</b> <span class="tag">${arr.length} 人</span> <small class="mute">${esc(vm[v]||'')}</small>
+    <div class="sgl">${arr.map(([s,i])=>`<div class="sgi ${isBad(s)?'bad':''}"><img src="${s.img}" alt=""><div>${esc(s.name||'—')}｜${esc(s.t)}</div><div>${s.alc===''?'未測':esc(s.alc)+' mg/L'}</div><button type="button" data-del="${i}" aria-label="刪除">✕</button></div>`).join('')}</div></div>`).join(''):'<div class="note">尚無簽名</div>';
+  $i('tbList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const s=TB.sigs[+b.dataset.del];if(await ask(`刪除 ${s.v}${s.name?' '+s.name:''}（${s.t}）的簽名？`,'刪除')){TB.sigs.splice(+b.dataset.del,1);tbSave();tbRenderList();tbLive()}});
+  $i('cAll').textContent=TB.sigs.length;$i('cVen').textContent=Object.keys(g).length;$i('cBad').textContent=TB.sigs.filter(isBad).length;
+  $i('tbSeq').textContent=`第 ${TB.sigs.length+1} 位`;
+}
+function tbBossState(){$i('stD').textContent=TB.boss.d?'✓ 已簽':'未簽（簽完放開即儲存）';$i('stS').textContent=TB.boss.s?'✓ 已簽':'未簽（簽完放開即儲存）'}
+function alcCheck(){const v=$i('tbAlc').value;const bad=v!==''&&+v>TB.thr;
+  $i('tbAlcWarn').innerHTML=bad?`<div class="alc-bad">⚠ 酒測值 ${esc(v)} mg/L 超過基準 ${TB.thr.toFixed(2)}，不得進場作業${TB.lang==='id'?' / Dilarang bekerja':''}</div>`:''}
+function tbAddSig(){
+  const v=$i('tbVendor').value;if(!v||v==='__new'){toast('請先選擇廠商');return}
+  if(!PADS.w.dirty){toast('請先簽名');return}
+  const img=PADS.w.data();if(!img){toast('請先簽名');return}
+  const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  const alc=$i('tbAlc').value===''?'':(+$i('tbAlc').value).toFixed(2);
+  TB.sigs.push({v,name:$i('tbName').value.trim(),alc,t,img});tbSave();
+  const nV=TB.sigs.filter(s=>s.v===v).length;
+  PADS.w.clear();$i('tbName').value='';$i('tbAlc').value='';alcCheck();
+  tbRenderList();vendorOptions();tbLive();
+  toast(`✓ 已填入告知單（${v} 第 ${nV} 格）及酒測表第 ${TB.sigs.length} 列`);
+}
+
+/* ---------- 版面繪製（A4，150dpi） ---------- */
+const PW=1240,PH=1754,M=70,SERIF='"PMingLiU","MingLiU","Noto Serif TC","Songti TC","Noto Serif CJK TC",serif';
+const F=(s,b)=>`${b?'bold ':''}${s}px ${SERIF}`;
+const imgCache={};
+function loadImgs(list){return Promise.all(list.filter(Boolean).map(src=>imgCache[src]?Promise.resolve():new Promise(r=>{const im=new Image();im.onload=()=>{imgCache[src]=im;r()};im.onerror=r;im.src=src})))}
+function tokens(text){return String(text).match(/[⺀-鿿豈-﫿＀-￯　-〿]|[^\s⺀-鿿豈-﫿＀-￯　-〿]+|\s+/g)||[]}
+function wrapT(ctx,toks,maxW,indentW){
+  const lines=[];let cur='';
+  for(let t of toks){
+    if(ctx.measureText(cur+t).width<=maxW-(lines.length?indentW||0:0)){cur+=t;continue}
+    if(cur.trim())lines.push(cur.replace(/\s+$/,''));cur=t.replace(/^\s+/,'');
+    while(ctx.measureText(cur).width>maxW-(indentW||0)){let k=cur.length;while(k>1&&ctx.measureText(cur.slice(0,k)).width>maxW-(indentW||0))k--;lines.push(cur.slice(0,k));cur=cur.slice(k)}
+  }
+  if(cur.trim())lines.push(cur);return lines;
+}
+function newPage(pages){const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);x.fillStyle='#000';x.strokeStyle='#000';x.textBaseline='alphabetic';pages.push(c);return x}
+function center(ctx,t,y,font){ctx.font=font;ctx.fillText(t,(PW-ctx.measureText(t).width)/2,y)}
+function rocParts(ds){const [y,m,d]=ds.split('-');return[+y-1911,+m,+d]}
+function drawSig(ctx,src,x,y,w,h){const im=imgCache[src];if(!im)return;const sc=Math.min((w-10)/im.width,(h-8)/im.height,1.6);const iw=im.width*sc,ih=im.height*sc;ctx.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih)}
+function header(ctx,bi,sub,subId){
+  let y=M+40;ctx.font=F(40,true);const t=CO,tw=ctx.measureText(t).width;ctx.fillText(t,(PW-tw)/2,y);ctx.fillRect((PW-tw)/2,y+8,tw,3);
+  y+=54;center(ctx,sub,y,F(30));if(bi&&subId){y+=38;center(ctx,subId,y,F(22))}
+  const [ry,rm,rd]=rocParts(TB.date);y+=40;
+  const dt=bi?`告知日期 / Tanggal：${ry} 年 / Thn ${rm} 月 / Bln ${rd} 日 / Tgl`:`告知日期：${ry} 年 ${rm} 月 ${rd} 日`;
+  ctx.font=F(20);ctx.fillText(dt,PW-M-ctx.measureText(dt).width,y);
+  y+=42;ctx.font=F(26);ctx.fillText((bi?'工程名稱 / Nama proyek：':'工程名稱：')+PROJ_FULL,M,y);
+  y+=36;ctx.font=F(20);ctx.fillText((bi?'告知工程師 / Petugas pemberi tahu：':'告知工程師：')+(TB.eng||''),M,y);
+  ctx.fillText((bi?'告知地點 / Lokasi：':'告知地點：')+(TB.loc||''),M+(bi?600:520),y);
+  return y+14;
+}
+let LIVE_PAGE=0;
+function drawNoticeFront(pages){
+  const bi=TB.lang==='id';const vm=vmap();
+  const groups=[];const order=[];TB.sigs.forEach(s=>{if(!order.includes(s.v))order.push(s.v)});
+  order.forEach(v=>{const arr=TB.sigs.map((s,i)=>({...s,i})).filter(s=>s.v===v);for(let k=0;k<Math.max(1,arr.length);k+=10)groups.push({v,list:arr.slice(k,k+10)})});
+  const lw=190,cw=(PW-2*M-lw)/5,rh=82,bh=rh*2,footH=50;
+  let ctx=null,y=0,pi=-1;const startPage=()=>{ctx=newPage(pages);pi=pages.length-1;y=header(ctx,bi,'工具箱會議記錄暨勞工進場危害因素告知單','Catatan Rapat Toolbox dan Pemberitahuan Bahaya Pekerja Masuk Lokasi')};
+  const foot=()=>{center(ctx,bi?'宣導事項及危害對策詳見背面 / Lihat sosialisasi dan pencegahan bahaya di belakang':'宣導事項及危害對策詳見背面',PH-M+10,F(20,true))};
+  const block=(g)=>{
+    ctx.lineWidth=1.5;ctx.strokeRect(M,y,PW-2*M,bh);ctx.beginPath();ctx.moveTo(M+lw,y);ctx.lineTo(M+lw,y+bh);ctx.moveTo(M+lw,y+rh);ctx.lineTo(PW-M,y+rh);
+    for(let c=1;c<5;c++){ctx.moveTo(M+lw+c*cw,y);ctx.lineTo(M+lw+c*cw,y+bh)}ctx.stroke();
+    ctx.font=F(bi?16:19);const vl=(bi?'廠商 / Kontraktor：':'廠商：'),wl=(bi?'作業項目 / Pekerjaan：':'作業項目：');
+    let ty=y+26;const txt=(s,b)=>{ctx.font=F(bi?16:19,b);wrapT(ctx,tokens(s),lw-12).slice(0,2).forEach(l=>{ctx.fillText(l,M+6,ty);ty+=22})};
+    txt(vl);if(g)txt(g.v,true);ty=Math.max(ty,y+rh+24);txt(wl);if(g)txt(vm[g.v]||'',true);
+    if(g)g.list.forEach((s,k)=>{const cx=M+lw+(k%5)*cw,cy=y+Math.floor(k/5)*rh;drawSig(ctx,s.img,cx,cy,cw,rh-14);
+      ctx.font=F(13);ctx.fillStyle=isBad(s)?'#c62828':'#444';ctx.fillText(`${s.i+1}.${s.name?s.name+' ':''}${s.t}`,cx+4,cy+rh-4);ctx.fillStyle='#000';
+      if(s.i===TB.sigs.length-1)LIVE_PAGE=pi});
+    y+=bh;
+  };
+  startPage();
+  for(const g of groups){if(y+bh>PH-M-footH){foot();startPage()}block(g)}
+  while(y+bh<=PH-M-footH)block(null);
+  foot();
+}
+function drawNoticeBack(pages){
+  // 自動縮字：宣導、對策與主管簽名欄必須在同一頁
+  const bi=TB.lang==='id';let fs=bi?18:20,lh=bi?27:30,tmp;
+  for(;;){tmp=[];drawNoticeBackAt(tmp,fs,lh);if(tmp.length<=1||fs<=11)break;fs-=0.5;lh=Math.round(fs*(bi?1.45:1.48)*10)/10}
+  tmp.forEach(c=>pages.push(c));
+}
+function drawNoticeBackAt(pages,fs,lh){
+  const bi=TB.lang==='id';let ctx=newPage(pages);let y=header(ctx,bi,'工具箱會議記錄暨勞工進場危害因素告知單','Catatan Rapat Toolbox dan Pemberitahuan Bahaya Pekerja Masuk Lokasi');
+  const W=PW-2*M;
+  function section(title,lines){
+    const hh=Math.round(fs*1.75);let first=true;
+    const head=()=>{ctx.fillStyle='#efefef';ctx.fillRect(M,y,W,hh);ctx.fillStyle='#000';ctx.strokeRect(M,y,W,hh);center(ctx,title+(first?'':'（續）'),y+hh*0.7,F(Math.min(21,fs+1),true));y+=hh;first=false};
+    let boxTop;head();boxTop=y;y+=4;ctx.font=F(fs);
+    for(const ln of lines){
+      if(y+lh>PH-M){ctx.strokeRect(M,boxTop,W,y-boxTop);ctx=newPage(pages);y=M;head();boxTop=y;y+=8;ctx.font=F(fs)}
+      ctx.font=F(fs,ln.b);ctx.fillStyle=ln.c||'#000';ctx.fillText(ln.t,M+12+(ln.ind||0),y+lh-8);ctx.fillStyle='#000';y+=lh;
+    }
+    y+=4;ctx.strokeRect(M,boxTop,W,y-boxTop);
+  }
+  ctx.font=F(fs);
+  const box=(labels,ids,sel)=>{const toks=labels.map((z,i)=>(sel.includes(i)?'■':'□')+(i+1)+'.'+z+(bi?`(${ids[i]})`:'')+'　');
+    return wrapT(ctx,toks,W-24).map(t=>({t}))};
+  const list=(arr)=>{const out=[];arr.forEach((p,i)=>{const n=(i+1)+'.';if(Array.isArray(p)){wrapT(ctx,tokens(n+p[0]),W-24,22).forEach((t,k)=>out.push({t,ind:k?22:0}));wrapT(ctx,tokens(p[1]),W-46).forEach(t=>out.push({t,ind:22,c:'#333'}))}else wrapT(ctx,tokens(n+p),W-24,22).forEach((t,k)=>out.push({t,ind:k?22:0}))});return out};
+  section(bi?'作業項目 / Jenis Pekerjaan':'作業項目',box(WORKS_ZH,WORKS_ID,TB.works));
+  section(bi?'場內可能危害類型 / Jenis Bahaya yang Mungkin Ada di Lokasi':'場內可能危害類型',box(HAZ_ZH,HAZ_ID,TB.haz));
+  section(bi?'重點事項宣導 / Hal Penting yang Harus Disampaikan':'重點事項宣導',list(bi?PROMO_BI:PROMO_ZH));
+  section(bi?'危害防止對策 / Tindakan Pencegahan Bahaya':'危害防止對策',list(bi?CM_BI:CM_ZH));
+  const sh=120;y+=6;if(y+sh>PH-M){ctx=newPage(pages);y=M}
+  ctx.strokeRect(M,y,W/2,sh);ctx.strokeRect(M+W/2,y,W/2,sh);ctx.font=F(20);
+  ctx.fillText(bi?'工地主任 / Kepala lokasi proyek：':'工地主任：',M+10,y+30);ctx.fillText(bi?'安衛管理員 / Petugas K3：':'安衛管理員：',M+W/2+10,y+30);
+  if(TB.boss.d)drawSig(ctx,TB.boss.d,M+10,y+36,W/2-20,sh-42);if(TB.boss.s)drawSig(ctx,TB.boss.s,M+W/2+10,y+36,W/2-20,sh-42);
+}
+function drawAlc(pages){
+  const bi=TB.lang==='id';const cols=[[bi?'序號\nNo.':'序號',70],[bi?'廠商\nKontraktor':'廠商',230],[bi?'姓名\nNama':'姓名',160],[bi?'時間\nJam':'檢測時間',110],[bi?'酒測值 mg/L\nNilai alkohol':'酒測值\n(mg/L)',150],[bi?'結果\nHasil':'判定',130]];
+  const used=cols.reduce((a,c)=>a+c[1],0);cols.push([bi?'受測者簽名\nTanda tangan':'受測者簽名',PW-2*M-used]);
+  const rh=62,hh=60;let ctx,y;const total=TB.sigs.length,bad=TB.sigs.filter(isBad).length,none=TB.sigs.filter(s=>s.alc==='').length;
+  const start=()=>{ctx=newPage(pages);y=M+40;ctx.font=F(40,true);const tw=ctx.measureText(CO).width;ctx.fillText(CO,(PW-tw)/2,y);ctx.fillRect((PW-tw)/2,y+8,tw,3);
+    y+=54;center(ctx,'每日酒精濃度檢測紀錄表',y,F(30));if(bi){y+=36;center(ctx,'Catatan Tes Alkohol Harian',y,F(22))}
+    const [ry,rm,rd]=rocParts(TB.date);y+=44;ctx.font=F(22);ctx.fillText('工程名稱：'+PROJ_FULL,M,y);const dt=`檢測日期：${ry} 年 ${rm} 月 ${rd} 日`;ctx.fillText(dt,PW-M-ctx.measureText(dt).width,y);
+    y+=34;ctx.font=F(19);ctx.fillText(`判定基準：酒測值 ≤ ${TB.thr.toFixed(2)} mg/L 為合格；超過者不得進場作業（依本工地規定）`,M,y);
+    y+=14;let x=M;ctx.fillStyle='#efefef';ctx.fillRect(M,y,PW-2*M,hh);ctx.fillStyle='#000';
+    cols.forEach(([t,w])=>{ctx.strokeRect(x,y,w,hh);const ls=t.split('\n');ctx.font=F(ls.length>1?17:19,true);ls.forEach((l,k)=>ctx.fillText(l,x+(w-ctx.measureText(l).width)/2,y+(ls.length>1?25+k*22:37)));x+=w});y+=hh};
+  start();
+  const rows=Math.max(total,1);const tail=180;
+  for(let i=0;i<rows;i++){
+    if(y+rh>PH-M)start();
+    const s=TB.sigs[i];let x=M;
+    const vals=s?[String(i+1),s.v,s.name||'',s.t,s.alc===''?'未測':s.alc,s.alc===''?'未測':(isBad(s)?'不合格':'合格'),'']:['','','','','','',''];
+    cols.forEach(([t,w],k)=>{ctx.strokeRect(x,y,w,rh);if(k===6&&s)drawSig(ctx,s.img,x,y,w,rh);else{ctx.font=F(19,k===5&&s&&isBad(s));ctx.fillStyle=k===5&&s&&isBad(s)?'#c62828':'#000';
+      let v=vals[k];while(ctx.measureText(v).width>w-12&&v.length>1)v=v.slice(0,-1);ctx.fillText(v,x+(k===1||k===2?8:(w-ctx.measureText(v).width)/2),y+rh/2+7);ctx.fillStyle='#000'}x+=w});
+    y+=rh;
+  }
+  while(y+rh<=PH-M-tail){let x=M;cols.forEach(([t,w])=>{ctx.strokeRect(x,y,w,rh);x+=w});y+=rh}
+  if(y+tail>PH-M)start();
+  y+=14;ctx.font=F(20);ctx.fillText(`受測人數：${total} 人　合格：${total-bad-none} 人　不合格：${bad} 人${none?`　未測：${none} 人`:''}`,M,y+10);
+  y+=24;const W=PW-2*M,sh=120;ctx.strokeRect(M,y,W/2,sh);ctx.strokeRect(M+W/2,y,W/2,sh);ctx.font=F(20);
+  ctx.fillText('檢測人員（安衛管理員）：',M+10,y+30);ctx.fillText('工地主任：',M+W/2+10,y+30);
+  if(TB.boss.s)drawSig(ctx,TB.boss.s,M+10,y+36,W/2-20,sh-42);if(TB.boss.d)drawSig(ctx,TB.boss.d,M+W/2+10,y+36,W/2-20,sh-42);
+}
+async function renderOut(which){
+  await loadImgs([...TB.sigs.map(s=>s.img),TB.boss.d,TB.boss.s]);
+  const out=[];
+  if(which.includes('notice')){const a=[];drawNoticeFront(a);a.forEach(c=>out.push([c,'告知單-簽名']));const b=[];drawNoticeBack(b);b.forEach(c=>out.push([c,'告知單-宣導']))}
+  if(which.includes('alc')){const a=[];drawAlc(a);a.forEach(c=>out.push([c,'酒測表']))}
+  return out;
+}
+async function tbLive(){
+  if(!TB.sigs.length){$i('tbLive').innerHTML='';return}
+  const a=[];await loadImgs(TB.sigs.map(s=>s.img));drawNoticeFront(a);
+  const c=a[LIVE_PAGE]||a[0];$i('tbLive').innerHTML=`<div class="note" style="margin-top:10px">即時預覽：告知單第 ${LIVE_PAGE+1} 頁（最新簽名已填入）</div><img src="${c.toDataURL('image/jpeg',0.7)}" alt="告知單即時預覽">`;
+}
+
+/* ---------- 輸出：PDF 與 JPG（含分享） ---------- */
+let OUT=[];
+const b64=d=>{const s=atob(d.split(',')[1]);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+function makePDF(canvases){
+  const enc=new TextEncoder(),parts=[],offs=[];let pos=0;
+  const push=x=>{const u=typeof x==='string'?enc.encode(x):x;parts.push(u);pos+=u.length};
+  push('%PDF-1.4\n');push(new Uint8Array([37,226,227,207,211,10]));
+  const n=canvases.length,objs=2+n*3;const kids=[];for(let i=0;i<n;i++)kids.push(`${3+i*3} 0 R`);
+  offs[1]=pos;push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  offs[2]=pos;push(`2 0 obj\n<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>\nendobj\n`);
+  canvases.forEach((c,i)=>{const p=3+i*3,ct=p+1,im=p+2;const jpg=b64(c.toDataURL('image/jpeg',0.9));
+    const cs=`q 595.28 0 0 841.89 0 0 cm /Im0 Do Q`;
+    offs[p]=pos;push(`${p} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>\nendobj\n`);
+    offs[ct]=pos;push(`${ct} 0 obj\n<< /Length ${cs.length} >>\nstream\n${cs}\nendstream\nendobj\n`);
+    offs[im]=pos;push(`${im} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);push(jpg);push('\nendstream\nendobj\n')});
+  const xref=pos;let x=`xref\n0 ${objs+1}\n0000000000 65535 f \n`;for(let i=1;i<=objs;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  push(x+`trailer\n<< /Size ${objs+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+function baseName(){const [ry,rm,rd]=rocParts(TB.date);const d=`${ry}${String(rm).padStart(2,'0')}${String(rd).padStart(2,'0')}`;
+  const k=TB.out.length===2?'告知單及酒測表':(TB.out[0]==='alc'?'酒測紀錄表':'危害因素告知單');return `${d}_${k}${TB.lang==='id'?'_中印':''}`}
+const toBlob=(c,q=.92)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
+const canShare=f=>{try{return !INC&&!!navigator.canShare&&navigator.canShare({files:f})}catch(e){return false}};
+async function shareFiles(files){try{await navigator.share({files,title:baseName()});toast('已分享')}catch(e){if(e&&e.name!=='AbortError')toast('分享失敗，請改用下載')}}
+const msg=t=>{$i('tbMsg').textContent=t};
+async function tbBuild(){
+  if(!TB.out.length){toast('請至少選一種表單');return}
+  if(!TB.sigs.length){toast('尚無勞工簽名');return}
+  if(!TB.boss.d||!TB.boss.s)toast('提醒：主管尚未全部簽核，仍可先產生');
+  msg('產生中…');
+  OUT=await renderOut(TB.out);
+  $i('tbThumbs').innerHTML=OUT.map(([c,n],i)=>`<figure data-pg="${i}"><img src="${c.toDataURL('image/jpeg',0.6)}" alt="${n}"><figcaption>${i+1}. ${n}</figcaption></figure>`).join('');
+  $i('tbThumbs').querySelectorAll('[data-pg]').forEach(f=>f.onclick=()=>pageView(+f.dataset.pg));
+  const pdf=new File([makePDF(OUT.map(o=>o[0]))],baseName()+'.pdf',{type:'application/pdf'});
+  const sp=canShare([pdf]);
+  $i('tbShare').innerHTML=sp?'<button type="button" class="btn p" id="tbShP">分享 PDF（LINE 等）</button><button type="button" class="btn" id="tbShI">分享圖片（每頁一張）</button>':'';
+  if(sp){$i('tbShP').onclick=()=>shareFiles([pdf]);$i('tbShI').onclick=async()=>{const fs=[];for(let i=0;i<OUT.length;i++)fs.push(new File([await toBlob(OUT[i][0])],`${baseName()}_第${i+1}頁.jpg`,{type:'image/jpeg'}));canShare(fs)?shareFiles(fs):toast('此裝置不支援一次分享多張圖片')}}
+  $i('tbOutBox').style.display='block';msg(`共 ${OUT.length} 頁（A4）・點縮圖可放大預覽`+(sp?'':(INC?'。線上分享版不能直接叫出分享選單，請下載後再傳到 LINE':'')));
+}
+function pageView(i){const [c,n]=OUT[i];modal(`<div class="row" style="justify-content:space-between;margin-bottom:6px"><b>第 ${i+1} / ${OUT.length} 頁・${n}</b><button class="btn s" data-x>關閉</button></div><div style="overflow:auto;max-height:70vh;background:#fff"><img src="${c.toDataURL('image/jpeg',0.85)}" style="width:170%;max-width:none;display:block" alt="${n}"></div><div class="row" style="margin-top:10px"><button class="btn p" data-d>下載此頁 JPG</button>${canShare([new File([''],'a.jpg',{type:'image/jpeg'})])?'<button class="btn" data-s>分享此頁</button>':''}</div>`,(d,close)=>{
+  d.querySelector('[data-x]').onclick=close;
+  d.querySelector('[data-d]').onclick=async()=>download(await toBlob(c),`${baseName()}_第${i+1}頁.jpg`);
+  const s=d.querySelector('[data-s]');if(s)s.onclick=async()=>shareFiles([new File([await toBlob(c)],`${baseName()}_第${i+1}頁.jpg`,{type:'image/jpeg'})])})}
+async function tbSavePDF(){if(!OUT.length)return;download(makePDF(OUT.map(o=>o[0])),baseName()+'.pdf');msg('已輸出 '+baseName()+'.pdf')}
+async function tbSaveImg(){if(!OUT.length)return;const gap=24;const c=document.createElement('canvas');c.width=PW;c.height=OUT.length*PH+(OUT.length-1)*gap;const x=c.getContext('2d');x.fillStyle='#bbb';x.fillRect(0,0,c.width,c.height);
+  OUT.forEach(([p],i)=>x.drawImage(p,0,i*(PH+gap)));download(await toBlob(c,.9),baseName()+'.jpg');msg('已輸出 '+baseName()+'.jpg')}
+
+/* ---------- 頁面 ---------- */
+function tbInitUI(){
+  $i('tbDate').value=TB.date;$i('tbEng').value=TB.eng;$i('tbLoc').value=TB.loc;$i('tbThr').value=TB.thr.toFixed(2);
+  tbRenderStatic();vendorOptions();tbRenderList();tbBossState();PADS.w.clear();PADS.d.clear();PADS.s.clear();
+  if(TB.boss.d)paint('padD',TB.boss.d);if(TB.boss.s)paint('padS',TB.boss.s);
+  tbLive();$i('tbOutBox').style.display='none';OUT=[];
+}
+V.toolbox=()=>{setTop('工具箱會議');
+ CO=S.settings.company||CO0;PROJ_FULL=S.settings.project||PROJ0;
+ app.innerHTML=`<div id="tbx">
+<div class="card">
+  <h2>工具箱會議暨危害告知 <small>每日作業前</small></h2>
+  <label class="f">告知日期</label><input type="date" id="tbDate">
+  <div class="grid2">
+    <div><label class="f">告知工程師</label><input id="tbEng" placeholder="姓名"></div>
+    <div><label class="f">告知地點</label><input id="tbLoc" placeholder="例：工區大門集合點"></div>
+  </div>
+  <label class="f">表單版本</label>
+  <div class="pills" id="tbLang"><button type="button" data-v="zh">中文版</button><button type="button" data-v="id">中文＋印尼文</button></div>
+  <label class="f">酒測合格基準（mg/L，含）</label>
+  <input id="tbThr" type="number" step="0.01" min="0" inputmode="decimal">
+  <div class="note">預設 0.00：測得任何酒精值即判定「不得進場」。此為<b>假設值</b>，請依公司或業主的安衛規定修改。</div>
+  <div class="note">表頭：${esc(CO)}／${esc(PROJ_FULL)}（可在「設定與備份」修改公司與工程名稱）</div>
+</div>
+<div class="card">
+  <h2>作業項目 <small>預設依目前施工項目，可點選修改</small></h2>
+  <div class="chips" id="tbWorks"></div>
+  <h2 style="margin-top:14px">場內可能危害類型</h2>
+  <div class="chips" id="tbHaz"></div>
+</div>
+<div class="card">
+  <details class="read"><summary>📢 重點事項宣導（10 項）／危害防止對策（15 項）— 請先向勞工說明</summary>
+    <b style="font-size:13px">重點事項宣導</b><ol id="tbPromo"></ol>
+    <b style="font-size:13px">危害防止對策</b><ol id="tbCounter"></ol>
+  </details>
+</div>
+<div class="card">
+  <h2><span id="lbSign">勞工簽名</span> <small id="tbSeq"></small></h2>
+  <label class="f" id="lbVendor">廠商</label><select id="tbVendor"></select>
+  <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px">
+    <div><label class="f" id="lbName">姓名（選填）</label><input id="tbName" autocomplete="off"></div>
+    <div><label class="f" id="lbAlc">酒測值 mg/L</label><input id="tbAlc" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></div>
+  </div>
+  <div id="tbAlcWarn"></div>
+  <label class="f" id="lbPad">請在框內簽名</label>
+  <canvas class="pad" id="padW"></canvas>
+  <div class="padbar"><span id="lbHint">手指直接簽名</span><button type="button" id="lbClear">清除重簽</button></div>
+  <div class="btnrow"><button type="button" class="btn p" id="lbOK">✓ 確認簽名，填入表單</button></div>
+  <div class="counter"><div><b id="cAll">0</b>已簽名</div><div><b id="cVen">0</b>廠商數</div><div><b id="cBad" style="color:var(--ng)">0</b>酒測不合格</div></div>
+  <div class="live" id="tbLive"></div>
+</div>
+<div class="card">
+  <h2>已簽名名單 <small>點 ✕ 可刪除</small></h2>
+  <div id="tbList"><div class="note">尚無簽名</div></div>
+</div>
+<div class="card">
+  <h2>主管簽核</h2>
+  <label class="f">工地主任</label><canvas class="pad sm" id="padD"></canvas>
+  <div class="padbar"><span id="stD">未簽</span><button type="button" id="clrD">清除</button></div>
+  <label class="f">安衛管理員（兼酒測檢測人員）</label><canvas class="pad sm" id="padS"></canvas>
+  <div class="padbar"><span id="stS">未簽</span><button type="button" id="clrS">清除</button></div>
+</div>
+<div class="card">
+  <h2>產生表單</h2>
+  <label class="f">要產生的表單</label>
+  <div class="pills" id="tbOut"><button type="button" data-v="notice">危害因素告知單</button><button type="button" data-v="alc">酒測紀錄表</button></div>
+  <div class="btnrow"><button type="button" class="btn p" id="tbGo">產生預覽</button></div>
+  <div id="tbOutBox" style="display:none">
+    <div class="thumbs" id="tbThumbs"></div>
+    <div class="btnrow" id="tbShare"></div>
+    <div class="btnrow"><button type="button" class="btn" id="tbPdf">⬇ PDF</button><button type="button" class="btn" id="tbJpg">⬇ 圖片（JPG）</button></div>
+    <div class="note">圖片是所有頁面接成的一張長圖；點縮圖可放大預覽，並單獨下載或分享那一頁。</div>
+  </div>
+  <div id="tbMsg" class="note"></div>
+  <div class="btnrow" style="margin-top:14px"><button type="button" class="btn d" id="tbRst">🗑 清空今日資料，重新開始</button></div>
+</div></div>`;
+ tbLoad(today());
+ PADS.w=Pad($i('padW'));PADS.d=Pad($i('padD'));PADS.s=Pad($i('padS'));
+ PADS.w.size();PADS.d.size();PADS.s.size();
+ PADS.d.onend=()=>{TB.boss.d=PADS.d.data();tbSave();tbBossState()};
+ PADS.s.onend=()=>{TB.boss.s=PADS.s.data();tbSave();tbBossState()};
+ $i('lbClear').onclick=()=>PADS.w.clear();
+ $i('clrD').onclick=()=>{PADS.d.clear();TB.boss.d=null;tbSave();tbBossState()};
+ $i('clrS').onclick=()=>{PADS.s.clear();TB.boss.s=null;tbSave();tbBossState()};
+ $i('lbOK').onclick=tbAddSig;$i('tbGo').onclick=tbBuild;$i('tbPdf').onclick=tbSavePDF;$i('tbJpg').onclick=tbSaveImg;
+ $i('tbRst').onclick=async()=>{if(!TB.sigs.length&&!TB.boss.d&&!TB.boss.s){toast('目前沒有資料');return}
+   if(!await ask('清空 '+TB.date+' 的所有簽名與設定？無法復原。','清空'))return;TB=tbBlank(TB.date);tbSave();tbInitUI();toast('已清空今日資料')};
+ $i('tbVendor').onchange=()=>{if($i('tbVendor').value==='__new')addVendorDlg()};
+ $i('tbDate').onchange=()=>{tbLoad($i('tbDate').value||today());tbInitUI()};
+ $i('tbEng').oninput=()=>{TB.eng=$i('tbEng').value;tbSave()};$i('tbLoc').oninput=()=>{TB.loc=$i('tbLoc').value;tbSave()};
+ $i('tbThr').oninput=()=>{TB.thr=Math.max(0,+$i('tbThr').value||0);tbSave();tbRenderList();alcCheck()};
+ $i('tbAlc').oninput=alcCheck;
+ $i('tbLang').querySelectorAll('button').forEach(b=>b.onclick=()=>{TB.lang=b.dataset.v;tbSave();tbRenderStatic();tbLive()});
+ $i('tbOut').querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v,k=TB.out.indexOf(v);if(k<0)TB.out.push(v);else TB.out.splice(k,1);b.classList.toggle('on');tbSave()});
+ tbInitUI();
+};
+}
+
 /* ========== 10. 設定與備份 ========== */
 V.backup=()=>{setTop('設定與備份');const s=S.settings;
  const size=new Blob([JSON.stringify(S)]).size;
@@ -951,14 +1368,14 @@ V.backup=()=>{setTop('設定與備份');const s=S.settings;
  <div class="card"><h3 style="font-size:17px;margin-bottom:6px">備份與還原</h3><p class="mute">目前資料約 ${(size/1048576).toFixed(1)} MB（含照片）。資料只存在這台裝置的瀏覽器，清除瀏覽資料、換手機或解除「加入主畫面」都可能遺失，請定期匯出備份檔並存到雲端硬碟。</p>
  <div class="row"><button class="btn p" id="ex">匯出備份檔 (.json)</button><button class="btn" id="im">從備份檔還原</button></div></div>
  <div class="card"><h3 style="font-size:17px;margin-bottom:6px">清除全部資料</h3><p class="mute">刪除這台裝置上所有紀錄與照片，無法復原。</p><button class="btn d" id="wipe">清除全部資料</button></div>
- <div class="card"><h3 style="font-size:17px;margin-bottom:6px">版本紀錄</h3><p class="mute" style="margin:0">v1.0（${today()}）首版：工地每日紀錄、自主檢查表、查驗紀錄表、缺失追蹤、平面圖巡查、疊圖比對、鋼筋快查、施工日誌、進度 S 曲線、備份還原。</p></div>`;
+ <div class="card"><h3 style="font-size:17px;margin-bottom:6px">版本紀錄</h3><p class="mute" style="margin:0">v1.4：查驗紀錄表可上傳施工照片（每項 3 張），輸出附查驗照片紀錄表、每頁 3 張。v1.3：廠商名稱簡化（秦朗、邑典、新建雄）。v1.2：危害告知單背面自動縮排，主管與安衛人員簽名固定在同一頁。v1.1：新增「工具箱會議」（危害因素告知單、每日酒測紀錄表）。v1.0 首版：工地每日紀錄、自主檢查表、查驗紀錄表、缺失追蹤、平面圖巡查、疊圖比對、鋼筋快查、施工日誌、進度 S 曲線、備份還原。</p></div>`;
  bindForm(app,s);$('#sv').onclick=()=>{save('settings');toast('設定已儲存')};
  $('#ex').onclick=()=>download(new Blob([JSON.stringify({app:'xuyuan-toolbox',v:1,at:new Date().toISOString(),data:S})],{type:'application/json'}),'旭源工具箱備份_'+today()+'.json');
  $('#im').onclick=async()=>{const [f]=await pickFiles('.json,application/json');if(!f)return;try{const j=JSON.parse(await readText(f));if(j.app!=='xuyuan-toolbox')throw 0;if(!await ask('還原會覆蓋這台裝置上目前所有資料，確定？','還原'))return;KEYS.forEach(k=>{if(j.data[k]!==undefined){S[k]=j.data[k];save(k)}});toast('已還原');go('home')}catch(e){toast('不是有效的旭源工具箱備份檔')}};
- $('#wipe').onclick=async()=>{if(await ask('確定清除全部資料？建議先匯出備份。','全部清除')){KEYS.forEach(k=>{S[k]=k==='settings'?{}:[];save(k)});toast('已清除');go('home')}}};
+ $('#wipe').onclick=async()=>{if(await ask('確定清除全部資料？建議先匯出備份。','全部清除')){KEYS.forEach(k=>{S[k]=OBJK.includes(k)?{}:[];save(k)});toast('已清除');go('home')}}};
 
 /* ========== 啟動 ========== */
-(async()=>{await DB.open();for(const k of KEYS){const v=await DB.get(k);S[k]=v??(k==='settings'?{}:[])}if(!DB.db)toast('此瀏覽器無法本機儲存，資料關閉後會消失');render()})();
+(async()=>{await DB.open();for(const k of KEYS){const v=await DB.get(k);S[k]=v??(OBJK.includes(k)?{}:[])}if(!DB.db)toast('此瀏覽器無法本機儲存，資料關閉後會消失');render()})();
 }
 </script>
 </body>
