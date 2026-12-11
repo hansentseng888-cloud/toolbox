@@ -86,6 +86,156 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numer
 <header class="top"><button class="ib" id="back" aria-label="回上一頁" hidden>‹</button><h1 id="ttl">旭源營造工具箱</h1><button class="ib" id="homeb" aria-label="回首頁" hidden>⌂</button></header>
 <main class="wrap" id="app"><p class="empty">載入中…</p></main>
 <div id="print"></div>
+<script type="text/plain" id="gasCode">
+/**
+ * 旭源營造工具箱｜工具箱會議 雲端同步程式（Google Apps Script）
+ * ------------------------------------------------------------
+ * 放在一份 Google 試算表的「擴充功能 → Apps Script」裡使用。
+ * 每一筆勞工簽名會寫入「簽名紀錄」工作表，簽名圖存到雲端硬碟
+ * 「旭源工具箱_簽名檔」資料夾（依告知日期分資料夾）。
+ *
+ * 第一次使用：
+ *  1. 把下面「工地密碼」改成你們自己的密碼（至少 8 碼，不要用生日）。
+ *  2. 上方選單選函式「初始設定」→ 按「執行」→ 依畫面完成 Google 授權。
+ *  3. 右上「部署 → 新增部署作業 → 類型：網頁應用程式」
+ *     執行身分：我　／　誰可以存取：所有人 → 部署 → 複製網址。
+ *  4. 把網址和工地密碼填到工具箱「設定與備份 → 雲端同步」。
+ */
+const 工地密碼 = '請改成你們的工地密碼';
+
+function 初始設定() {
+  if (!工地密碼 || 工地密碼.indexOf('請改成') >= 0 || 工地密碼.length < 8) {
+    throw new Error('請先把程式上方的「工地密碼」改成至少 8 碼的密碼，再執行一次。');
+  }
+  PropertiesService.getScriptProperties().setProperty('KEY', 工地密碼);
+  sheet_('簽名紀錄', SIG_HEAD);
+  sheet_('告知設定', META_HEAD);
+  root_();
+  Logger.log('完成：工地密碼已設定，工作表與雲端硬碟資料夾已建立。接著請「部署 → 新增部署作業」。');
+}
+
+const SIG_HEAD = ['紀錄時間', '告知日期', '簽名ID', '廠商', '姓名', '酒測值(mg/L)', '簽名時間', '裝置', '簽名圖檔ID', '簽名圖連結', '狀態', '排序'];
+const META_HEAD = ['告知日期', '設定JSON', '設定更新', '工地主任簽名檔ID', '主任簽名更新', '安衛簽名檔ID', '安衛簽名更新'];
+
+function doGet() { return out_({ ok: true, app: 'xuyuan-toolbox', msg: '旭源工具箱雲端已啟用' }); }
+
+function doPost(e) {
+  let q;
+  try { q = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, err: '資料格式錯誤' }); }
+  const key = PropertiesService.getScriptProperties().getProperty('KEY');
+  if (!key) return out_({ ok: false, err: '雲端尚未執行「初始設定」' });
+  if (q.key !== key) return out_({ ok: false, err: '工地密碼錯誤' });
+  const f = API[q.action];
+  if (!f) return out_({ ok: false, err: '未知的動作' });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try { return out_(Object.assign({ ok: true }, f(q) || {})); }
+  catch (err) { return out_({ ok: false, err: String(err && err.message || err) }); }
+  finally { lock.releaseLock(); }
+}
+
+const API = {
+  ping() { return { msg: '連線成功' }; },
+
+  addSig(q) {
+    const s = q.sig, sh = sheet_('簽名紀錄', SIG_HEAD), n = sh.getLastRow();
+    if (n > 1 && sh.getRange(2, 3, n - 1, 1).getDisplayValues().some(r => r[0] === s.id)) return { dup: true };
+    const f = saveImg_(q.date, q.date + '_' + clean_(s.v) + '_' + String(s.t).replace(':', '') + '_' + s.id, s.img);
+    sh.appendRow([new Date(), "'" + q.date, "'" + s.id, s.v, s.name || '', s.alc === '' ? '未測' : Number(s.alc),
+      "'" + s.t, s.dev || '', f.getId(), f.getUrl(), '有效', "'" + (Number(s.ts) || Date.now())]);
+    return {};
+  },
+
+  delSig(q) {
+    const sh = sheet_('簽名紀錄', SIG_HEAD), n = sh.getLastRow();
+    if (n < 2) return {};
+    const ids = sh.getRange(2, 3, n - 1, 1).getDisplayValues();
+    ids.forEach((r, i) => { if (r[0] === q.id) sh.getRange(i + 2, 11).setValue('已刪除'); });
+    return {};
+  },
+
+  setMeta(q) {
+    const sh = sheet_('告知設定', META_HEAD), r = metaRow_(sh, q.date);
+    const old = Number(sh.getRange(r, 3).getValue()) || 0;
+    if (q.upd >= old) sh.getRange(r, 2, 1, 2).setValues([[JSON.stringify(q.meta), "'" + q.upd]]);
+    return {};
+  },
+
+  setBoss(q) {
+    const sh = sheet_('告知設定', META_HEAD), r = metaRow_(sh, q.date), col = q.role === 'd' ? 4 : 6;
+    const old = Number(sh.getRange(r, col + 1).getValue()) || 0;
+    if (q.upd < old) return {};
+    let id = '';
+    if (q.img) id = saveImg_(q.date, q.date + (q.role === 'd' ? '_工地主任' : '_安衛管理員') + '_' + q.upd, q.img).getId();
+    sh.getRange(r, col, 1, 2).setValues([[id, "'" + q.upd]]);
+    return {};
+  },
+
+  getDay(q) {
+    const sh = sheet_('簽名紀錄', SIG_HEAD), n = sh.getLastRow(), have = q.have || [], sigs = [];
+    if (n > 1) {
+      sh.getRange(2, 1, n - 1, SIG_HEAD.length).getDisplayValues().forEach(r => {
+        if (r[1] !== q.date || r[10] !== '有效') return;
+        const s = { id: r[2], v: r[3], name: r[4], alc: r[5] === '未測' ? '' : Number(r[5]).toFixed(2), t: r[6], dev: r[7], ts: Number(String(r[11]).replace(/,/g, '')) || 0 };
+        if (have.indexOf(s.id) < 0) s.img = img_(r[8]);
+        sigs.push(s);
+      });
+    }
+    const ms = sheet_('告知設定', META_HEAD), m = ms.getLastRow();
+    let meta = null, upd = 0, boss = { updD: 0, updS: 0 };
+    if (m > 1) {
+      const row = ms.getRange(2, 1, m - 1, META_HEAD.length).getDisplayValues().find(r => r[0] === q.date);
+      if (row) {
+        meta = row[1] ? JSON.parse(row[1]) : null; upd = Number(String(row[2]).replace(/,/g, '')) || 0;
+        boss.updD = Number(String(row[4]).replace(/,/g, '')) || 0; boss.updS = Number(String(row[6]).replace(/,/g, '')) || 0;
+        if (boss.updD && boss.updD !== q.bossUpdD) boss.d = row[3] ? img_(row[3]) : null;
+        if (boss.updS && boss.updS !== q.bossUpdS) boss.s = row[5] ? img_(row[5]) : null;
+      }
+    }
+    return { sigs, meta, upd, boss };
+  },
+
+  listDays() {
+    const sh = sheet_('簽名紀錄', SIG_HEAD), n = sh.getLastRow(), c = {};
+    if (n > 1) sh.getRange(2, 1, n - 1, SIG_HEAD.length).getDisplayValues().forEach(r => { if (r[10] === '有效') c[r[1]] = (c[r[1]] || 0) + 1; });
+    return { days: Object.keys(c).sort().reverse().map(d => ({ date: d, n: c[d] })) };
+  }
+};
+
+/* ---------- 工具函式 ---------- */
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function sheet_(name, head) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length).setFontWeight('bold'); }
+  return sh;
+}
+function metaRow_(sh, date) {
+  const n = sh.getLastRow();
+  if (n > 1) { const i = sh.getRange(2, 1, n - 1, 1).getDisplayValues().findIndex(r => r[0] === date); if (i >= 0) return i + 2; }
+  sh.appendRow(["'" + date, '', "'0", '', "'0", '', "'0"]);
+  return sh.getLastRow();
+}
+function root_() {
+  const p = PropertiesService.getScriptProperties(), id = p.getProperty('FOLDER');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { } }
+  const f = DriveApp.createFolder('旭源工具箱_簽名檔');
+  p.setProperty('FOLDER', f.getId());
+  return f;
+}
+function folder_(date) { const r = root_(), it = r.getFoldersByName(date); return it.hasNext() ? it.next() : r.createFolder(date); }
+function saveImg_(date, name, dataUrl) {
+  const blob = Utilities.newBlob(Utilities.base64Decode(String(dataUrl).split(',')[1]), 'image/png', name + '.png');
+  return folder_(date).createFile(blob);
+}
+function img_(id) {
+  if (!id) return null;
+  try { return 'data:image/png;base64,' + Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()); }
+  catch (e) { return null; }
+}
+function clean_(s) { return String(s).replace(/[\\/:*?"<>|]/g, '_'); }
+
+</script>
 <div id="toast" role="status"></div>
 <input type="file" id="filepick" hidden>
 
@@ -1065,8 +1215,49 @@ const DEF_WORKS=[6,7,8,10,12], DEF_HAZ=[0,1,2,4,5,9];
 let TB=null;
 function tbBlank(date){return{date,eng:'',loc:'',lang:'zh',thr:0,works:DEF_WORKS.slice(),haz:DEF_HAZ.slice(),sigs:[],boss:{d:null,s:null},out:['notice','alc']}}
 const RENAME={'崧聖/秦朗':'秦朗','建倫/邑典':'邑典','鎰鐽/新建雄':'新建雄'};
-function tbLoad(date){TB=(S.tbx&&S.tbx[date])||tbBlank(date);TB.sigs.forEach(x=>{if(RENAME[x.v])x.v=RENAME[x.v]})}
-function tbSave(){S.tbx[TB.date]=TB;save('tbx')}
+function tbLoad(date){TB=(S.tbx&&S.tbx[date])||tbBlank(date);
+  TB.del=TB.del||[];TB.bossUpd=TB.bossUpd||{d:0,s:0};TB.bossDirty=TB.bossDirty||{d:false,s:false};TB.metaUpd=TB.metaUpd||0;
+  TB.sigs.forEach((x,i)=>{if(RENAME[x.v])x.v=RENAME[x.v];if(!x.id)x.id=uid();if(!x.ts)x.ts=Date.now()-1e6+i;if(!x.dev)x.dev=devId()})}
+function tbSave(){S.tbx[TB.date]=TB;save('tbx');syncSoon()}
+function metaChanged(){TB.metaUpd=Date.now();TB.metaDirty=true;tbSave()}
+const devId=()=>S.settings.dev||(S.settings.dev=(/iPad/.test(navigator.userAgent)?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android':'電腦')+'-'+uid().slice(-4),save('settings'),S.settings.dev);
+/* ---------- 雲端同步（Google Apps Script） ---------- */
+let syncT=null,syncing=false,lastSync=0,syncErr='',pollT=null;
+const cloudOn=()=>!INC&&!!(S.settings.cloudUrl&&S.settings.cloudKey);
+function syncSoon(){if(!cloudOn())return;clearTimeout(syncT);syncT=setTimeout(tbSync,700)}
+function cloudState(){const el=$i('tbCloud');if(!el)return;const pend=TB.sigs.filter(x=>!x.synced).length+TB.del.length+(TB.metaDirty?1:0)+(TB.bossDirty.d?1:0)+(TB.bossDirty.s?1:0);
+  if(INC){el.innerHTML='<span class="tag">雲端同步需在 GitHub 網址開啟</span>';return}
+  if(!cloudOn()){el.innerHTML='<span class="tag">☁ 雲端同步未開啟</span> <a href="#backup" class="mute">到設定開啟</a>';return}
+  el.innerHTML=syncing?'<span class="tag">☁ 同步中…</span>':syncErr?`<span class="tag ng">☁ 未同步：${esc(syncErr)}${pend?`（${pend} 筆待上傳）`:''}</span>`:`<span class="tag ok">☁ 已同步 ${lastSync?new Date(lastSync).toTimeString().slice(0,8):''}</span>${pend?` <span class="tag">${pend} 筆待上傳</span>`:''}`;
+  el.innerHTML+=' <button type="button" class="btn s" id="tbSyncNow">立即同步</button>';$i('tbSyncNow').onclick=()=>tbSync(true)}
+async function tbSync(manual){
+  if(!cloudOn()){cloudState();return}
+  if(syncing)return;syncing=true;cloudState();const T=TB,date=T.date;let changed=false;
+  try{
+    for(const x of T.sigs.filter(x=>!x.synced)){await cloudCall('addSig',{date,sig:{id:x.id,v:x.v,name:x.name,alc:x.alc,t:x.t,ts:x.ts,dev:x.dev,img:x.img}});x.synced=true}
+    while(T.del.length){await cloudCall('delSig',{date,id:T.del[0]});T.del.shift()}
+    if(T.metaDirty){await cloudCall('setMeta',{date,upd:T.metaUpd,meta:{eng:T.eng,loc:T.loc,lang:T.lang,thr:T.thr,works:T.works,haz:T.haz,out:T.out}});T.metaDirty=false}
+    for(const r of ['d','s'])if(T.bossDirty[r]){await cloudCall('setBoss',{date,role:r,upd:T.bossUpd[r],img:T.boss[r]||''});T.bossDirty[r]=false}
+    const j=await cloudCall('getDay',{date,have:T.sigs.filter(x=>x.synced&&x.img).map(x=>x.id),bossUpdD:T.bossUpd.d,bossUpdS:T.bossUpd.s});
+    const loc=new Map(T.sigs.map(x=>[x.id,x])),rem=new Set(j.sigs.map(x=>x.id));
+    for(const r of j.sigs){const l=loc.get(r.id);if(!l){if(r.img){T.sigs.push({...r,synced:true});changed=true}}}
+    const keep=T.sigs.filter(x=>!x.synced||rem.has(x.id));if(keep.length!==T.sigs.length){T.sigs=keep;changed=true}
+    T.sigs.sort((a,b)=>a.ts-b.ts);
+    if(j.meta&&j.upd>T.metaUpd&&!T.metaDirty){Object.assign(T,j.meta);T.metaUpd=j.upd;changed='meta'}
+    for(const [r,u] of [['d',j.boss.updD],['s',j.boss.updS]])if(u&&u>T.bossUpd[r]&&!T.bossDirty[r]&&(r in j.boss)){T.boss[r]=j.boss[r];T.bossUpd[r]=u;changed=changed||'boss';T._bossChanged=(T._bossChanged||'')+r}
+    S.tbx[date]=T;save('tbx');lastSync=Date.now();syncErr='';
+    if(manual)toast('已同步：共 '+T.sigs.length+' 筆簽名');
+  }catch(e){syncErr=(e&&e.message)||'連線失敗';if(/fetch|network|load failed/i.test(syncErr))syncErr='網路中斷，恢復連線後會自動上傳';if(manual)toast('同步失敗：'+syncErr)}
+  finally{syncing=false}
+  if(T===TB&&$i('tbx')){if(changed)tbRefresh(changed);cloudState()}
+}
+async function cloudCall(action,q){const r=await fetch(S.settings.cloudUrl,{method:'POST',body:JSON.stringify({...q,action,key:S.settings.cloudKey})});
+  if(!r.ok)throw new Error('雲端回應 '+r.status);const j=await r.json();if(!j.ok)throw new Error(j.err||'雲端錯誤');return j}
+function tbRefresh(what){
+  if(what==='meta'){$i('tbEng').value=TB.eng;$i('tbLoc').value=TB.loc;$i('tbThr').value=(+TB.thr).toFixed(2);tbRenderStatic()}
+  if(TB._bossChanged){for(const r of TB._bossChanged){const id=r==='d'?'padD':'padS';PADS[r].clear();if(TB.boss[r])paint(id,TB.boss[r])}TB._bossChanged='';tbBossState()}
+  tbRenderList();vendorOptions();tbLive()}
+window.__xyCloud={cloudCall};
 
 /* ---------- 簽名板 ---------- */
 function Pad(cv){
@@ -1096,7 +1287,7 @@ function paint(id,src){const cv=$i(id),im=new Image();im.onload=()=>{const r=cv.
 /* ---------- UI ---------- */
 function chipSet(id,labels,sel,key){
   $i(id).innerHTML=labels.map((t,i)=>`<button type="button" class="${sel.includes(i)?'on':''}" data-i="${i}">${i+1}.${esc(t)}</button>`).join('');
-  $i(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;const a=TB[key];const k=a.indexOf(i);if(k<0)a.push(i);else a.splice(k,1);b.classList.toggle('on');tbSave()});
+  $i(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;const a=TB[key];const k=a.indexOf(i);if(k<0)a.push(i);else a.splice(k,1);b.classList.toggle('on');metaChanged()});
 }
 function tbRenderStatic(){
   const bi=TB.lang==='id';
@@ -1125,8 +1316,8 @@ const isBad=s=>s.alc!==''&&s.alc!=null&&+s.alc>TB.thr;
 function tbRenderList(){
   const g={};TB.sigs.forEach((s,i)=>{(g[s.v]=g[s.v]||[]).push([s,i])});const vm=vmap();
   $i('tbList').innerHTML=TB.sigs.length?Object.entries(g).map(([v,arr])=>`<div class="sgv"><b>${esc(v)}</b> <span class="tag">${arr.length} 人</span> <small class="mute">${esc(vm[v]||'')}</small>
-    <div class="sgl">${arr.map(([s,i])=>`<div class="sgi ${isBad(s)?'bad':''}"><img src="${s.img}" alt=""><div>${esc(s.name||'—')}｜${esc(s.t)}</div><div>${s.alc===''?'未測':esc(s.alc)+' mg/L'}</div><button type="button" data-del="${i}" aria-label="刪除">✕</button></div>`).join('')}</div></div>`).join(''):'<div class="note">尚無簽名</div>';
-  $i('tbList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const s=TB.sigs[+b.dataset.del];if(await ask(`刪除 ${s.v}${s.name?' '+s.name:''}（${s.t}）的簽名？`,'刪除')){TB.sigs.splice(+b.dataset.del,1);tbSave();tbRenderList();tbLive()}});
+    <div class="sgl">${arr.map(([s,i])=>`<div class="sgi ${isBad(s)?'bad':''}"><img src="${s.img}" alt=""><div>${esc(s.name||'—')}｜${esc(s.t)}</div><div>${s.alc===''?'未測':esc(s.alc)+' mg/L'}${cloudOn()&&!s.synced?' ⏳':''}</div><button type="button" data-del="${i}" aria-label="刪除">✕</button></div>`).join('')}</div></div>`).join(''):'<div class="note">尚無簽名</div>';
+  $i('tbList').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const s=TB.sigs[+b.dataset.del];if(await ask(`刪除 ${s.v}${s.name?' '+s.name:''}（${s.t}）的簽名？${cloudOn()?'所有裝置與雲端紀錄都會一起標示刪除。':''}`,'刪除')){const k=TB.sigs.indexOf(s);if(k>=0)TB.sigs.splice(k,1);if(s.synced)TB.del.push(s.id);tbSave();tbRenderList();tbLive();cloudState()}});
   $i('cAll').textContent=TB.sigs.length;$i('cVen').textContent=Object.keys(g).length;$i('cBad').textContent=TB.sigs.filter(isBad).length;
   $i('tbSeq').textContent=`第 ${TB.sigs.length+1} 位`;
 }
@@ -1139,7 +1330,7 @@ function tbAddSig(){
   const img=PADS.w.data();if(!img){toast('請先簽名');return}
   const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   const alc=$i('tbAlc').value===''?'':(+$i('tbAlc').value).toFixed(2);
-  TB.sigs.push({v,name:$i('tbName').value.trim(),alc,t,img});tbSave();
+  TB.sigs.push({id:uid(),ts:Date.now(),dev:devId(),v,name:$i('tbName').value.trim(),alc,t,img,synced:false});tbSave();cloudState();
   const nV=TB.sigs.filter(s=>s.v===v).length;
   PADS.w.clear();$i('tbName').value='';$i('tbAlc').value='';alcCheck();
   tbRenderList();vendorOptions();tbLive();
@@ -1351,6 +1542,7 @@ V.toolbox=()=>{setTop('工具箱會議');
  app.innerHTML=`<div id="tbx">
 <div class="card">
   <h2>工具箱會議暨危害告知 <small>每日作業前</small></h2>
+  <div id="tbCloud" class="row" style="margin-bottom:6px"></div>
   <label class="f">告知日期</label><input type="date" id="tbDate">
   <div class="grid2">
     <div><label class="f">告知工程師</label><input id="tbEng" placeholder="姓名"></div>
@@ -1418,22 +1610,22 @@ V.toolbox=()=>{setTop('工具箱會議');
  tbLoad(today());
  PADS.w=Pad($i('padW'));PADS.d=Pad($i('padD'));PADS.s=Pad($i('padS'));
  PADS.w.size();PADS.d.size();PADS.s.size();
- PADS.d.onend=()=>{TB.boss.d=PADS.d.data();tbSave();tbBossState()};
- PADS.s.onend=()=>{TB.boss.s=PADS.s.data();tbSave();tbBossState()};
+ PADS.d.onend=()=>{TB.boss.d=PADS.d.data();TB.bossUpd.d=Date.now();TB.bossDirty.d=true;tbSave();tbBossState()};
+ PADS.s.onend=()=>{TB.boss.s=PADS.s.data();TB.bossUpd.s=Date.now();TB.bossDirty.s=true;tbSave();tbBossState()};
  $i('lbClear').onclick=()=>PADS.w.clear();
- $i('clrD').onclick=()=>{PADS.d.clear();TB.boss.d=null;tbSave();tbBossState()};
- $i('clrS').onclick=()=>{PADS.s.clear();TB.boss.s=null;tbSave();tbBossState()};
+ $i('clrD').onclick=()=>{PADS.d.clear();TB.boss.d=null;TB.bossUpd.d=Date.now();TB.bossDirty.d=true;tbSave();tbBossState()};
+ $i('clrS').onclick=()=>{PADS.s.clear();TB.boss.s=null;TB.bossUpd.s=Date.now();TB.bossDirty.s=true;tbSave();tbBossState()};
  $i('lbOK').onclick=tbAddSig;$i('tbGo').onclick=tbBuild;$i('tbPdf').onclick=tbSavePDF;$i('tbJpg').onclick=tbSaveImg;
  $i('tbRst').onclick=async()=>{if(!TB.sigs.length&&!TB.boss.d&&!TB.boss.s){toast('目前沒有資料');return}
-   if(!await ask('清空 '+TB.date+' 的所有簽名與設定？無法復原。','清空'))return;TB=tbBlank(TB.date);tbSave();tbInitUI();toast('已清空今日資料')};
+   if(!await ask('清空 '+TB.date+' 的所有簽名與設定？'+(cloudOn()?'雲端與其他裝置上這一天的簽名也會一起標示刪除（試算表仍保留紀錄）。':'無法復原。'),'清空'))return;const dels=[...TB.del,...TB.sigs.filter(x=>x.synced).map(x=>x.id)];TB=tbBlank(TB.date);TB.del=dels;TB.metaUpd=Date.now();TB.metaDirty=true;TB.bossUpd={d:Date.now(),s:Date.now()};TB.bossDirty={d:true,s:true};tbSave();tbInitUI();toast('已清空今日資料')};
  $i('tbVendor').onchange=()=>{if($i('tbVendor').value==='__new')addVendorDlg()};
- $i('tbDate').onchange=()=>{tbLoad($i('tbDate').value||today());tbInitUI()};
- $i('tbEng').oninput=()=>{TB.eng=$i('tbEng').value;tbSave()};$i('tbLoc').oninput=()=>{TB.loc=$i('tbLoc').value;tbSave()};
- $i('tbThr').oninput=()=>{TB.thr=Math.max(0,+$i('tbThr').value||0);tbSave();tbRenderList();alcCheck()};
+ $i('tbDate').onchange=()=>{tbLoad($i('tbDate').value||today());tbInitUI();tbSync()};
+ $i('tbEng').oninput=()=>{TB.eng=$i('tbEng').value;metaChanged()};$i('tbLoc').oninput=()=>{TB.loc=$i('tbLoc').value;metaChanged()};
+ $i('tbThr').oninput=()=>{TB.thr=Math.max(0,+$i('tbThr').value||0);metaChanged();tbRenderList();alcCheck()};
  $i('tbAlc').oninput=alcCheck;
- $i('tbLang').querySelectorAll('button').forEach(b=>b.onclick=()=>{TB.lang=b.dataset.v;tbSave();tbRenderStatic();tbLive()});
- $i('tbOut').querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v,k=TB.out.indexOf(v);if(k<0)TB.out.push(v);else TB.out.splice(k,1);b.classList.toggle('on');tbSave()});
- tbInitUI();
+ $i('tbLang').querySelectorAll('button').forEach(b=>b.onclick=()=>{TB.lang=b.dataset.v;metaChanged();tbRenderStatic();tbLive()});
+ $i('tbOut').querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v,k=TB.out.indexOf(v);if(k<0)TB.out.push(v);else TB.out.splice(k,1);b.classList.toggle('on');metaChanged()});
+ tbInitUI();cloudState();tbSync();clearInterval(pollT);pollT=setInterval(()=>{if(location.hash.slice(1)!=='toolbox'||!$i('tbx')){clearInterval(pollT);return}if(!document.hidden)tbSync()},8000);
 };
 }
 
@@ -1441,11 +1633,23 @@ V.toolbox=()=>{setTop('工具箱會議');
 V.backup=()=>{setTop('設定與備份');const s=S.settings;
  const size=new Blob([JSON.stringify(S)]).size;
  app.innerHTML=`<div class="card"><label class="f">公司名稱（列印表頭）<input data-k="company" placeholder="台灣旭源營造工程股份有限公司"></label><label class="f">工程名稱<input data-k="project"></label><label class="f">預設檢查人員<input data-k="recorder"></label><button class="btn p" id="sv">儲存設定</button></div>
- <div class="card"><h3 style="font-size:17px;margin-bottom:6px">備份與還原</h3><p class="mute">目前資料約 ${(size/1048576).toFixed(1)} MB（含照片）。資料只存在這台裝置的瀏覽器，清除瀏覽資料、換手機或解除「加入主畫面」都可能遺失，請定期匯出備份檔並存到雲端硬碟。</p>
+ <div class="card"><h3 style="font-size:17px;margin-bottom:6px">雲端同步（工具箱會議）</h3>
+ <p class="mute">開啟後，不同手機、平板簽的名會即時合併到同一份告知單與酒測表，每一筆簽名都會留存在你們的 Google 試算表，簽名圖存在 Google 雲端硬碟。需先依教學建立雲端程式。${INC?'<b>線上分享版無法連到雲端，請用 GitHub 網址開啟。</b>':''}</p>
+ <label class="f">雲端網址（Apps Script 網頁應用程式網址）<input data-k="cloudUrl" placeholder="https://script.google.com/macros/s/……/exec" inputmode="url"></label>
+ <label class="f">工地密碼<input data-k="cloudKey" type="password" autocomplete="off"></label>
+ <div class="row"><button class="btn p" id="cTest">儲存並測試連線</button><button class="btn" id="cCopy">複製雲端程式碼</button><button class="btn d" id="cOff">關閉雲端同步</button></div>
+ <p class="mute" id="cMsg" style="margin:8px 0 0">本裝置代號：${esc(S.settings.dev||'（第一次簽名時產生）')}</p></div>
+<div class="card"><h3 style="font-size:17px;margin-bottom:6px">備份與還原</h3><p class="mute">目前資料約 ${(size/1048576).toFixed(1)} MB（含照片）。資料只存在這台裝置的瀏覽器，清除瀏覽資料、換手機或解除「加入主畫面」都可能遺失，請定期匯出備份檔並存到雲端硬碟。</p>
  <div class="row"><button class="btn p" id="ex">匯出備份檔 (.json)</button><button class="btn" id="im">從備份檔還原</button></div></div>
  <div class="card"><h3 style="font-size:17px;margin-bottom:6px">清除全部資料</h3><p class="mute">刪除這台裝置上所有紀錄與照片，無法復原。</p><button class="btn d" id="wipe">清除全部資料</button></div>
- <div class="card"><h3 style="font-size:17px;margin-bottom:6px">版本紀錄</h3><p class="mute" style="margin:0">v1.6：工具箱會議可把 PDF、圖片或文字摘要傳送到 LINE。v1.5：查驗紀錄表新增「自訂空白檢查表」，可建立、複製、編輯自己的範本。v1.4：查驗紀錄表可上傳施工照片（每項 3 張），輸出附查驗照片紀錄表、每頁 3 張。v1.3：廠商名稱簡化（秦朗、邑典、新建雄）。v1.2：危害告知單背面自動縮排，主管與安衛人員簽名固定在同一頁。v1.1：新增「工具箱會議」（危害因素告知單、每日酒測紀錄表）。v1.0 首版：工地每日紀錄、自主檢查表、查驗紀錄表、缺失追蹤、平面圖巡查、疊圖比對、鋼筋快查、施工日誌、進度 S 曲線、備份還原。</p></div>`;
+ <div class="card"><h3 style="font-size:17px;margin-bottom:6px">版本紀錄</h3><p class="mute" style="margin:0">v1.7：工具箱會議支援多台手機／平板雲端同步簽名，每筆簽名留存在 Google 試算表。v1.6：工具箱會議可把 PDF、圖片或文字摘要傳送到 LINE。v1.5：查驗紀錄表新增「自訂空白檢查表」，可建立、複製、編輯自己的範本。v1.4：查驗紀錄表可上傳施工照片（每項 3 張），輸出附查驗照片紀錄表、每頁 3 張。v1.3：廠商名稱簡化（秦朗、邑典、新建雄）。v1.2：危害告知單背面自動縮排，主管與安衛人員簽名固定在同一頁。v1.1：新增「工具箱會議」（危害因素告知單、每日酒測紀錄表）。v1.0 首版：工地每日紀錄、自主檢查表、查驗紀錄表、缺失追蹤、平面圖巡查、疊圖比對、鋼筋快查、施工日誌、進度 S 曲線、備份還原。</p></div>`;
  bindForm(app,s);$('#sv').onclick=()=>{save('settings');toast('設定已儲存')};
+ $('#cTest').onclick=async()=>{s.cloudUrl=(s.cloudUrl||'').trim();s.cloudKey=(s.cloudKey||'').trim();save('settings');const m=$('#cMsg');
+  if(INC){m.textContent='線上分享版無法連到雲端，請用 GitHub 網址開啟後再設定。';return}
+  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(s.cloudUrl)){m.textContent='網址應以 https://script.google.com/ 開頭，結尾是 /exec';return}
+  m.textContent='連線中…';try{const r=await fetch(s.cloudUrl,{method:'POST',body:JSON.stringify({action:'ping',key:s.cloudKey})});const j=await r.json();m.textContent=j.ok?'✓ 連線成功，雲端同步已開啟。':'✗ '+(j.err||'連線失敗')}catch(e){m.textContent='✗ 連不到雲端：請確認網址、部署時「誰可以存取」選「所有人」，以及手機有網路。'}};
+ $('#cCopy').onclick=async()=>{const code=document.getElementById('gasCode').textContent.trim();try{await navigator.clipboard.writeText(code);toast('已複製雲端程式碼，貼到 Apps Script 即可')}catch(e){modal(`<h3 style="margin-bottom:8px">雲端程式碼</h3><p class="mute">請全選後複製：</p><textarea style="height:50vh;font:12px monospace">${esc(code)}</textarea><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn p" data-ok>關閉</button></div>`,(d,c)=>{d.querySelector('[data-ok]').onclick=c})}};
+ $('#cOff').onclick=async()=>{if(await ask('關閉這台裝置的雲端同步？已上傳的資料仍保留在 Google 試算表。','關閉')){s.cloudUrl='';s.cloudKey='';save('settings');V.backup();toast('已關閉雲端同步')}};
  $('#ex').onclick=()=>download(new Blob([JSON.stringify({app:'xuyuan-toolbox',v:1,at:new Date().toISOString(),data:S})],{type:'application/json'}),'旭源工具箱備份_'+today()+'.json');
  $('#im').onclick=async()=>{const [f]=await pickFiles('.json,application/json');if(!f)return;try{const j=JSON.parse(await readText(f));if(j.app!=='xuyuan-toolbox')throw 0;if(!await ask('還原會覆蓋這台裝置上目前所有資料，確定？','還原'))return;KEYS.forEach(k=>{if(j.data[k]!==undefined){S[k]=j.data[k];save(k)}});toast('已還原');go('home')}catch(e){toast('不是有效的旭源工具箱備份檔')}};
  $('#wipe').onclick=async()=>{if(await ask('確定清除全部資料？建議先匯出備份。','全部清除')){KEYS.forEach(k=>{S[k]=OBJK.includes(k)?{}:[];save(k)});toast('已清除');go('home')}}};
