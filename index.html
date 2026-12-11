@@ -138,6 +138,10 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numer
 #tbx details.read summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
 #tbx details.read ol{padding-left:20px;font-size:13px;line-height:1.6;margin:4px 0}
 #tbx details.read li{margin-bottom:4px}
+#tbx .lnbox{border:1px solid #06C755;border-radius:12px;padding:12px;background:light-dark(#effbf3,#10261a);width:100%}
+#tbx .lnhd{display:flex;align-items:center;gap:8px}#tbx .lnic{background:#06C755;color:#fff;font-weight:800;font-size:11px;border-radius:6px;padding:3px 6px;letter-spacing:.5px}
+#tbx .btn.ln{background:#06C755;border-color:#06C755;color:#fff}
+
 </style>
 <style media="print">
 @page{size:A4;margin:12mm}
@@ -798,17 +802,69 @@ function printCheck(r){const ph=r.items.flatMap((it,i)=>it.ph.map(p=>({p,it,i}))
 
 /* ========== 3. 查驗紀錄表 ========== */
 const ITPL={'鋼筋查驗':['主筋號數／根數','箍筋號數／間距','搭接長度','保護層厚度','開口補強'],'模板查驗':['斷面尺寸','垂直度','支撐間距','預埋件位置'],'混凝土查驗':['設計強度 fc\'','坍度','試體組數','氯離子含量','澆置數量'],'自訂空白':['']};
-V.inspects=()=>{setTop('查驗紀錄表');const L=[...S.inspects].sort((a,b)=>b.date.localeCompare(a.date));
- app.innerHTML=`<div class="sec">新增查驗紀錄</div><div class="grid2" style="margin-bottom:16px">${Object.keys(ITPL).map(k=>`<button class="btn" data-t="${k}">${k}</button>`).join('')}</div>
+/* ---- 自訂空白檢查表範本（存在 settings.inspTpls，隨備份一起保存） ---- */
+const myTpls=()=>S.settings.inspTpls||(S.settings.inspTpls=[]);
+function srcTpls(){const o=[];Object.keys(ITPL).filter(k=>k!=='自訂空白').forEach(k=>o.push({key:'i:'+k,label:'查驗：'+k,cat:k.replace('查驗',''),name:k,items:ITPL[k].map(n=>({n,s:''}))}));
+ Object.keys(TPL).forEach(k=>o.push({key:'c:'+k,label:'自主檢查：'+k+'施工自主檢查表',cat:k,name:k+'施工自主檢查表',items:TPL[k].map(([n,st])=>({n,s:st}))}));
+ myTpls().forEach(t=>o.push({key:'m:'+t.id,label:'我的範本：'+t.name,cat:t.cat,name:t.name,sub:t.sub,items:t.items}));return o}
+function newInspFrom(t){const r={id:uid(),title:t.name||'',sub:t.sub||'',kind:'初驗',date:today(),location:'',inspector:'',rows:(t.items.length?t.items:[{n:'',s:''}]).map(x=>({n:x.n,d:x.s||'',a:'',res:'',ph:[]})),conclusion:''};S.inspects.push(r);save('inspects');go('insp-edit',r.id)}
+function tplManager(){const draw=(d,close)=>{const L=myTpls();
+ d.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:4px"><h3>自訂空白檢查表</h3><button class="btn s" data-x aria-label="關閉">✕</button></div>
+ <p class="mute" style="margin:0 0 12px">自己建立的範本會出現在「新增查驗紀錄」裡。內建範本不能直接改，可以「複製」一份再修改。</p>
+ <div class="sec" style="margin-top:0">我的範本（${L.length}）</div>
+ <div class="card" style="padding:0">${L.length?L.map((t,i)=>`<div class="li" style="cursor:default"><div class="x"><div class="t">${esc(t.name)}</div><div class="mute">${esc(t.cat||'未分類')}・${t.items.length} 項${t.sub?'・'+esc(t.sub):''}</div></div><button class="btn s" data-ed="${i}">編輯</button><button class="btn s d" data-rm="${i}">刪除</button></div>`).join(''):'<p class="empty" style="padding:16px">還沒有自訂範本</p>'}</div>
+ <button class="btn p" data-new style="width:100%">＋ 新增空白範本</button>
+ <p class="mute" style="margin:14px 0 6px">或從現有範本複製一份再修改：</p>
+ <div class="row"><select data-src style="flex:1">${srcTpls().map(t=>`<option value="${esc(t.key)}">${esc(t.label)}</option>`).join('')}</select><button class="btn p" data-cp>複製</button></div>`;
+ d.querySelector('[data-x]').onclick=()=>{close();V.inspects()};
+ d.querySelector('[data-new]').onclick=()=>{close();tplEditor({id:uid(),cat:'',name:'',sub:'',items:[{n:'',s:''},{n:'',s:''},{n:'',s:''}]},true)};
+ d.querySelector('[data-cp]').onclick=()=>{const t=srcTpls().find(x=>x.key===d.querySelector('[data-src]').value);close();tplEditor({id:uid(),cat:t.cat||'',name:t.name+'（複製）',sub:t.sub||'',items:t.items.map(x=>({n:x.n,s:x.s||''}))},true)};
+ d.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{close();tplEditor(JSON.parse(JSON.stringify(L[+b.dataset.ed])),false)});
+ d.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{const t=L[+b.dataset.rm];close();if(await ask('刪除範本「'+t.name+'」？已填寫的查驗紀錄不受影響。','刪除')){L.splice(L.indexOf(t),1);save('settings')}tplManager()})};
+ modal('',draw)}
+function tplEditor(t,isNew){const cats=[...new Set([...Object.keys(TPL),'鋼筋','模板','混凝土',...myTpls().map(x=>x.cat).filter(Boolean)])];
+ modal('',(d,close)=>{const items=()=>{const box=d.querySelector('[data-items]');d.querySelector('[data-cnt]').textContent=t.items.length;
+   box.innerHTML=t.items.map((x,i)=>`<div style="display:flex;gap:8px;align-items:flex-start;background:var(--bg);border-radius:12px;padding:10px;margin-bottom:8px"><b style="padding-top:10px;min-width:1.6em;text-align:right">${i+1}.</b>
+   <div style="flex:1;display:grid;gap:6px"><textarea rows="1" style="min-height:44px" placeholder="檢查項目" data-n="${i}">${esc(x.n)}</textarea><textarea rows="2" style="min-height:64px" placeholder="管理標準（例如：誤差 5mm 以內）" data-s="${i}">${esc(x.s)}</textarea></div>
+   <div style="display:grid;gap:6px"><button class="btn s" data-up="${i}" ${i?'':'disabled'} aria-label="上移">↑</button><button class="btn s" data-dn="${i}" ${i<t.items.length-1?'':'disabled'} aria-label="下移">↓</button><button class="btn s d" data-del="${i}" aria-label="刪除">✕</button></div></div>`).join('');
+   box.querySelectorAll('[data-n]').forEach(e=>e.oninput=()=>t.items[e.dataset.n].n=e.value);box.querySelectorAll('[data-s]').forEach(e=>e.oninput=()=>t.items[e.dataset.s].s=e.value);
+   const mv=(i,j)=>{[t.items[i],t.items[j]]=[t.items[j],t.items[i]];items()};
+   box.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>mv(+b.dataset.up,+b.dataset.up-1));box.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,+b.dataset.dn+1));
+   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{t.items.splice(+b.dataset.del,1);items()})};
+  d.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>${isNew?'新增範本':'編輯範本'}</h3><button class="btn s" data-x aria-label="關閉">✕</button></div>
+  <label class="f">工作類別<input list="catlist" data-k="cat" placeholder="選現有的類別，或自己取新的"><datalist id="catlist">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>
+  <label class="f">檢查表名稱<input data-k="name" placeholder="例如：屋頂防水施工自主檢查表"></label>
+  <label class="f">分項工程名稱（印在表上，可空白）<input data-k="sub" placeholder="例如：防水工程"></label>
+  <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+  <div class="sec" style="margin-top:0"><span>檢查項目（<span data-cnt></span>）</span></div>
+  <p class="mute" style="margin:0 0 8px">空白的項目不會儲存。同一個檢查項目有好幾條標準時，檢查項目填一樣的字，列印時會合併成一格。</p>
+  <div data-items></div><button class="btn" data-add style="width:100%">＋ 新增一項</button>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-x2>取消</button><button class="btn p" data-ok>儲存範本</button></div>`;
+  bindForm(d,t);items();
+  const back=()=>{close();tplManager()};d.querySelector('[data-x]').onclick=back;d.querySelector('[data-x2]').onclick=back;
+  d.querySelector('[data-add]').onclick=()=>{t.items.push({n:'',s:''});items();const ns=d.querySelectorAll('[data-n]');ns[ns.length-1].focus()};
+  d.querySelector('[data-ok]').onclick=()=>{t.name=(t.name||'').trim();t.cat=(t.cat||'').trim();t.sub=(t.sub||'').trim();
+   if(!t.name)return toast('請填寫檢查表名稱');const its=t.items.map(x=>({n:(x.n||'').trim(),s:(x.s||'').trim()})).filter(x=>x.n||x.s);
+   if(!its.length)return toast('請至少填一個檢查項目');t.items=its.map(x=>({n:x.n||'（未命名項目）',s:x.s}));
+   const L=myTpls(),k=L.findIndex(x=>x.id===t.id);if(k<0)L.push(t);else L[k]=t;save('settings');toast('範本已儲存');back()}})}
+V.inspects=()=>{setTop('查驗紀錄表');const L=[...S.inspects].sort((a,b)=>b.date.localeCompare(a.date));const M=myTpls();
+ const g={};M.forEach((t,i)=>{(g[t.cat||'未分類']=g[t.cat||'未分類']||[]).push([t,i])});
+ app.innerHTML=`<div class="sec">新增查驗紀錄<button class="btn s" id="tm">📋 自訂空白檢查表</button></div><div class="grid2" style="margin-bottom:12px">${Object.keys(ITPL).map(k=>`<button class="btn" data-t="${k}">${k}</button>`).join('')}</div>
+ ${M.length?`<div class="sec" style="margin-top:4px">我的範本</div>${Object.entries(g).map(([c,arr])=>`<div class="mute" style="margin:6px 0 4px">${esc(c)}</div><div class="grid2" style="margin-bottom:8px">${arr.map(([t,i])=>`<button class="btn" data-my="${i}">${esc(t.name)}</button>`).join('')}</div>`).join('')}`:''}
+ <div class="sec">已填寫（${L.length}）</div>
  <div class="card" style="padding:0">${L.length?L.map(r=>{const ng=r.rows.filter(x=>x.res==='不合格').length;return `<div class="li" data-id="${r.id}"><div class="x"><div class="t">${esc(r.title)}　${esc(r.location)}</div><div class="mute">${esc(r.date)}・${esc(r.kind)}</div></div>${ng?`<span class="tag ng">${ng} 不合格</span>`:''}<span>›</span></div>`}).join(''):'<p class="empty">尚無查驗紀錄</p>'}</div>
- <p class="mute">設計值請依核定之設計圖說及規範填寫；本表不預填任何設計數值。</p>`;
- $$('[data-t]').forEach(b=>b.onclick=()=>{const r={id:uid(),title:b.dataset.t==='自訂空白'?'':b.dataset.t,kind:'初驗',date:today(),location:'',inspector:'',rows:ITPL[b.dataset.t].map(n=>({n,d:'',a:'',res:''})),conclusion:''};S.inspects.push(r);save('inspects');go('insp-edit',r.id)});
+ <p class="mute">內建範本不預填設計值，請依核定之設計圖說及規範填寫；自訂範本的「管理標準」會帶入設計值欄位。</p>`;
+ $('#tm').onclick=tplManager;
+ $$('[data-t]').forEach(b=>b.onclick=()=>newInspFrom({name:b.dataset.t==='自訂空白'?'':b.dataset.t,items:ITPL[b.dataset.t].map(n=>({n,s:''}))}));
+ $$('[data-my]').forEach(b=>b.onclick=()=>newInspFrom(M[+b.dataset.my]));
  $$('.li[data-id]').forEach(e=>e.onclick=()=>go('insp-edit',e.dataset.id))};
+function inspRows(r){let no=0;const R=r.rows;return R.map((x,i)=>{const first=i===0||R[i-1].n!==x.n||!x.n;let span=1;if(first&&x.n)while(i+span<R.length&&R[i+span].n===x.n)span++;if(first)no++;
+ return `<tr>${first?`<td rowspan="${span}">${no}</td><td rowspan="${span}">${esc(x.n)}</td>`:''}<td>${esc(x.d)}</td><td>${esc(x.a)}</td><td>${esc(x.res)}</td></tr>`}).join('')}
 function inspPhotoPages(r){const ph=r.rows.flatMap((x,i)=>(x.ph||[]).map(p=>({p,x,i})));let h='';
  for(let k=0;k<ph.length;k+=3)h+=`<div class="pg">${metaHead('查驗照片紀錄表',`<span>${esc(r.title)}（${esc(r.kind)}）・${esc(r.location)}</span><span>查驗日期：${esc(r.date)}</span><span>第 ${k/3+1}／${Math.ceil(ph.length/3)} 頁</span>`)}<table>${ph.slice(k,k+3).map(o=>`<tr><td style="width:62%"><img src="${o.p}" style="width:100%;max-height:75mm;object-fit:contain"></td><td>查驗項目：${o.i+1}. ${esc(o.x.n)}<br>設計值：${esc(o.x.d)}<br>實測值：${esc(o.x.a)}<br>判定：${esc(o.x.res)}<br>查驗日期：${esc(r.date)}</td></tr>`).join('')}</table></div>`;
  return h}
 V['insp-edit']=()=>{const r=S.inspects.find(x=>x.id===P);if(!r)return go('inspects');setTop('查驗紀錄');r.rows.forEach(x=>{if(!x.ph)x.ph=[]});
- const draw=()=>{app.innerHTML=`<div class="card"><div class="grid2"><label class="f">查驗名稱<input data-k="title"></label><label class="f">查驗別<select data-k="kind"><option>初驗</option><option>複驗</option></select></label><label class="f">查驗日期<input type="date" data-k="date"></label><label class="f">查驗位置<input data-k="location"></label></div></div>
+ const draw=()=>{app.innerHTML=`<div class="card"><div class="grid2"><label class="f">查驗名稱<input data-k="title"></label><label class="f">分項工程名稱<input data-k="sub" placeholder="可空白"></label><label class="f">查驗別<select data-k="kind"><option>初驗</option><option>複驗</option></select></label><label class="f">查驗日期<input type="date" data-k="date"></label><label class="f">查驗位置<input data-k="location"></label></div></div>
  ${r.rows.map((x,i)=>`<div class="card"><div class="row"><input style="flex:1" placeholder="查驗項目" value="${esc(x.n)}" data-f="n" data-i="${i}"><button class="btn s d" data-del="${i}" aria-label="刪除">×</button></div><div class="grid2" style="margin-top:6px"><input placeholder="設計值" value="${esc(x.d)}" data-f="d" data-i="${i}"><input placeholder="實測值" value="${esc(x.a)}" data-f="a" data-i="${i}"></div>
  <div class="row" style="margin-top:6px"><div class="seg" style="flex:1">${['合格','不合格','不適用'].map(v=>`<button type="button" class="${x.res===v?'on':''}" data-res="${i}" data-v="${v}">${v}</button>`).join('')}</div>${x.res==='不合格'?`<button class="btn s" data-df="${i}">轉缺失追蹤</button>`:''}</div>
  <div class="row" style="margin-top:6px"><button class="btn s" data-ip="${i}">📷 施工照片 ${x.ph.length}/3</button></div>${x.ph.length?photoGrid(x.ph,'data-dph="'+i+'" data-pi'):''}</div>`).join('')}
@@ -824,7 +880,7 @@ V['insp-edit']=()=>{const r=S.inspects.find(x=>x.id===P);if(!r)return go('inspec
  $$('[data-pi]').forEach(b=>b.onclick=()=>{r.rows[b.dataset.dph].ph.splice(b.dataset.pi,1);save('inspects');draw()});
  $('#add').onclick=()=>{r.rows.push({n:'',d:'',a:'',res:'',ph:[]});draw()};
  $('#sv').onclick=()=>{save('inspects');toast('已儲存')};
- $('#pr').onclick=()=>{save('inspects');printHTML(metaHead((r.title||'')+' 查驗紀錄表',`<span>查驗別：${esc(r.kind)}</span><span>位置：${esc(r.location)}</span><span>日期：${esc(r.date)}</span>`)+`<table><tr><th style="width:6%">項次</th><th>查驗項目</th><th>設計值</th><th>實測值</th><th style="width:12%">判定</th></tr>${r.rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.n)}</td><td>${esc(x.d)}</td><td>${esc(x.a)}</td><td>${esc(x.res)}</td></tr>`).join('')}</table><table><tr><th style="width:18%">查驗結論</th><td style="white-space:pre-wrap">${esc(r.conclusion)}</td></tr><tr><th>查驗人員</th><td class="sig">${esc(r.inspector)}</td></tr></table>`+inspPhotoPages(r))};
+ $('#pr').onclick=()=>{save('inspects');printHTML(metaHead((r.title||'')+' 查驗紀錄表',`${r.sub?`<span>分項工程：${esc(r.sub)}</span>`:''}<span>查驗別：${esc(r.kind)}</span><span>位置：${esc(r.location)}</span><span>日期：${esc(r.date)}</span>`)+`<table><tr><th style="width:6%">項次</th><th>查驗項目</th><th>設計值／管理標準</th><th>實測值</th><th style="width:12%">判定</th></tr>${inspRows(r)}</table><table><tr><th style="width:18%">查驗結論</th><td style="white-space:pre-wrap">${esc(r.conclusion)}</td></tr><tr><th>查驗人員</th><td class="sig">${esc(r.inspector)}</td></tr></table>`+inspPhotoPages(r))};
  $('#del').onclick=async()=>{if(await ask('刪除這筆查驗紀錄？','刪除')){S.inspects=S.inspects.filter(x=>x!==r);save('inspects');go('inspects')}}};
  draw();app.oninput=()=>save('inspects')};
 
@@ -1241,6 +1297,14 @@ const toBlob=(c,q=.92)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
 const canShare=f=>{try{return !INC&&!!navigator.canShare&&navigator.canShare({files:f})}catch(e){return false}};
 async function shareFiles(files){try{await navigator.share({files,title:baseName()});toast('已分享')}catch(e){if(e&&e.name!=='AbortError')toast('分享失敗，請改用下載')}}
 const msg=t=>{$i('tbMsg').textContent=t};
+function lineGuide(kind){modal(`<h3 style="margin-bottom:8px">檔案已下載，接著從 LINE 傳送</h3>
+ <ol style="padding-left:20px;line-height:1.8;margin:0 0 10px">
+ <li>打開 LINE，進入要傳的聊天室或群組</li>
+ <li>點輸入框左邊的「＋」</li>
+ <li>${kind==='img'?'選「相片」或「圖片」，從相簿選剛下載的圖片（iPhone 若在「檔案」App，先存到相簿）':'選「檔案」，在「下載」資料夾找到剛下載的 PDF'}</li>
+ <li>按「傳送」</li></ol>
+ <p class="mute" style="margin:0 0 12px">把工具箱放到 GitHub Pages 並用手機開啟時，會直接出現分享選單，可以一鍵選 LINE。</p>
+ <div class="row" style="justify-content:flex-end"><button class="btn p" data-ok>知道了</button></div>`,(d,close)=>{d.querySelector('[data-ok]').onclick=close})}
 async function tbBuild(){
   if(!TB.out.length){toast('請至少選一種表單');return}
   if(!TB.sigs.length){toast('尚無勞工簽名');return}
@@ -1250,10 +1314,22 @@ async function tbBuild(){
   $i('tbThumbs').innerHTML=OUT.map(([c,n],i)=>`<figure data-pg="${i}"><img src="${c.toDataURL('image/jpeg',0.6)}" alt="${n}"><figcaption>${i+1}. ${n}</figcaption></figure>`).join('');
   $i('tbThumbs').querySelectorAll('[data-pg]').forEach(f=>f.onclick=()=>pageView(+f.dataset.pg));
   const pdf=new File([makePDF(OUT.map(o=>o[0]))],baseName()+'.pdf',{type:'application/pdf'});
-  const sp=canShare([pdf]);
-  $i('tbShare').innerHTML=sp?'<button type="button" class="btn p" id="tbShP">分享 PDF（LINE 等）</button><button type="button" class="btn" id="tbShI">分享圖片（每頁一張）</button>':'';
-  if(sp){$i('tbShP').onclick=()=>shareFiles([pdf]);$i('tbShI').onclick=async()=>{const fs=[];for(let i=0;i<OUT.length;i++)fs.push(new File([await toBlob(OUT[i][0])],`${baseName()}_第${i+1}頁.jpg`,{type:'image/jpeg'}));canShare(fs)?shareFiles(fs):toast('此裝置不支援一次分享多張圖片')}}
-  $i('tbOutBox').style.display='block';msg(`共 ${OUT.length} 頁（A4）・點縮圖可放大預覽`+(sp?'':(INC?'。線上分享版不能直接叫出分享選單，請下載後再傳到 LINE':'')));
+  // 先把每頁 JPG 準備好，按鈕按下時可立即叫出分享選單（iPhone 需要在點擊當下分享）
+  const jpgs=[];for(let i=0;i<OUT.length;i++)jpgs.push(new File([await toBlob(OUT[i][0])],`${baseName()}_第${i+1}頁.jpg`,{type:'image/jpeg'}));
+  const [ry,rm,rd]=rocParts(TB.date),bad=TB.sigs.filter(isBad).length,ven=new Set(TB.sigs.map(x=>x.v)).size;
+  const summary=`【工具箱會議／危害告知・酒測】\n日期：${ry}/${rm}/${rd}\n工程：${PROJ_FULL}\n告知工程師：${TB.eng||'—'}　地點：${TB.loc||'—'}\n簽名：${TB.sigs.length} 人（${ven} 家廠商）\n酒測不合格：${bad} 人${bad?'（已禁止進場）':''}\n主管簽核：工地主任${TB.boss.d?'✓':'未簽'}、安衛管理員${TB.boss.s?'✓':'未簽'}`;
+  $i('tbShare').innerHTML=`<div class="lnbox"><div class="lnhd"><span class="lnic">LINE</span><b>傳送到 LINE</b></div>
+   <div class="btnrow" style="margin-top:8px"><button type="button" class="btn ln" id="lnPdf">PDF 傳 LINE</button><button type="button" class="btn ln" id="lnImg">圖片傳 LINE（${jpgs.length} 張）</button></div>
+   <a class="btn" style="width:100%;margin-top:8px;text-decoration:none;color:#06a046" id="lnTxt" target="_blank" rel="noopener" href="https://line.me/R/share?text=${encodeURIComponent(summary)}">傳文字摘要到 LINE</a>
+   <div class="note" id="lnHint"></div></div>`;
+  const viaShare=async(files,kind)=>{
+    if(canShare(files)){try{await navigator.share({files,title:baseName()});toast('已送出，請在 LINE 選擇聊天室');return}catch(e){if(e&&e.name==='AbortError')return}}
+    for(const f of files){download(f,f.name);if(files.length>1)await new Promise(r=>setTimeout(r,INC?1500:400))}
+    lineGuide(kind)};
+  $i('lnPdf').onclick=()=>viaShare([pdf],'pdf');
+  $i('lnImg').onclick=()=>viaShare(jpgs,'img');
+  $i('lnHint').textContent=canShare([pdf])?'按下後會出現手機的分享選單，選「LINE」再選聊天室或群組即可。':'這個瀏覽器不能直接叫出分享選單：按下會先下載檔案，再照提示從 LINE 傳送。';
+  $i('tbOutBox').style.display='block';msg(`共 ${OUT.length} 頁（A4）・點縮圖可放大預覽`);
 }
 function pageView(i){const [c,n]=OUT[i];modal(`<div class="row" style="justify-content:space-between;margin-bottom:6px"><b>第 ${i+1} / ${OUT.length} 頁・${n}</b><button class="btn s" data-x>關閉</button></div><div style="overflow:auto;max-height:70vh;background:#fff"><img src="${c.toDataURL('image/jpeg',0.85)}" style="width:170%;max-width:none;display:block" alt="${n}"></div><div class="row" style="margin-top:10px"><button class="btn p" data-d>下載此頁 JPG</button>${canShare([new File([''],'a.jpg',{type:'image/jpeg'})])?'<button class="btn" data-s>分享此頁</button>':''}</div>`,(d,close)=>{
   d.querySelector('[data-x]').onclick=close;
@@ -1368,7 +1444,7 @@ V.backup=()=>{setTop('設定與備份');const s=S.settings;
  <div class="card"><h3 style="font-size:17px;margin-bottom:6px">備份與還原</h3><p class="mute">目前資料約 ${(size/1048576).toFixed(1)} MB（含照片）。資料只存在這台裝置的瀏覽器，清除瀏覽資料、換手機或解除「加入主畫面」都可能遺失，請定期匯出備份檔並存到雲端硬碟。</p>
  <div class="row"><button class="btn p" id="ex">匯出備份檔 (.json)</button><button class="btn" id="im">從備份檔還原</button></div></div>
  <div class="card"><h3 style="font-size:17px;margin-bottom:6px">清除全部資料</h3><p class="mute">刪除這台裝置上所有紀錄與照片，無法復原。</p><button class="btn d" id="wipe">清除全部資料</button></div>
- <div class="card"><h3 style="font-size:17px;margin-bottom:6px">版本紀錄</h3><p class="mute" style="margin:0">v1.4：查驗紀錄表可上傳施工照片（每項 3 張），輸出附查驗照片紀錄表、每頁 3 張。v1.3：廠商名稱簡化（秦朗、邑典、新建雄）。v1.2：危害告知單背面自動縮排，主管與安衛人員簽名固定在同一頁。v1.1：新增「工具箱會議」（危害因素告知單、每日酒測紀錄表）。v1.0 首版：工地每日紀錄、自主檢查表、查驗紀錄表、缺失追蹤、平面圖巡查、疊圖比對、鋼筋快查、施工日誌、進度 S 曲線、備份還原。</p></div>`;
+ <div class="card"><h3 style="font-size:17px;margin-bottom:6px">版本紀錄</h3><p class="mute" style="margin:0">v1.6：工具箱會議可把 PDF、圖片或文字摘要傳送到 LINE。v1.5：查驗紀錄表新增「自訂空白檢查表」，可建立、複製、編輯自己的範本。v1.4：查驗紀錄表可上傳施工照片（每項 3 張），輸出附查驗照片紀錄表、每頁 3 張。v1.3：廠商名稱簡化（秦朗、邑典、新建雄）。v1.2：危害告知單背面自動縮排，主管與安衛人員簽名固定在同一頁。v1.1：新增「工具箱會議」（危害因素告知單、每日酒測紀錄表）。v1.0 首版：工地每日紀錄、自主檢查表、查驗紀錄表、缺失追蹤、平面圖巡查、疊圖比對、鋼筋快查、施工日誌、進度 S 曲線、備份還原。</p></div>`;
  bindForm(app,s);$('#sv').onclick=()=>{save('settings');toast('設定已儲存')};
  $('#ex').onclick=()=>download(new Blob([JSON.stringify({app:'xuyuan-toolbox',v:1,at:new Date().toISOString(),data:S})],{type:'application/json'}),'旭源工具箱備份_'+today()+'.json');
  $('#im').onclick=async()=>{const [f]=await pickFiles('.json,application/json');if(!f)return;try{const j=JSON.parse(await readText(f));if(j.app!=='xuyuan-toolbox')throw 0;if(!await ask('還原會覆蓋這台裝置上目前所有資料，確定？','還原'))return;KEYS.forEach(k=>{if(j.data[k]!==undefined){S[k]=j.data[k];save(k)}});toast('已還原');go('home')}catch(e){toast('不是有效的旭源工具箱備份檔')}};
