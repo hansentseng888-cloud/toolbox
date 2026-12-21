@@ -291,6 +291,17 @@ function clean_(s) { return String(s).replace(/[\\/:*?"<>|]/g, '_'); }
 #tbx .lnbox{border:1px solid #06C755;border-radius:12px;padding:12px;background:light-dark(#effbf3,#10261a);width:100%}
 #tbx .lnhd{display:flex;align-items:center;gap:8px}#tbx .lnic{background:#06C755;color:#fff;font-weight:800;font-size:11px;border-radius:6px;padding:3px 6px;letter-spacing:.5px}
 #tbx .btn.ln{background:#06C755;border-color:#06C755;color:#fff}
+#tbx .fsb{border:1px solid var(--sun)!important;color:var(--sun);font-weight:600}
+.fsov{position:fixed;inset:0;z-index:80;background:#fff;color:#1d2327;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.fshd{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding:4px 6px 8px;font-size:18px}.fshd span{color:#5d666d;font-size:16px}
+.fsbody{position:relative;flex:1;min-height:0;border:2px dashed #9fb0c2;border-radius:14px;background:#fff;overflow:hidden}
+.fscv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.fsline{position:absolute;left:6%;right:6%;bottom:28%;border-bottom:2px solid #d5dbe1}
+.fsx{position:absolute;left:6%;bottom:calc(28% + 8px);color:#c3cbd2;font-size:clamp(18px,4vw,30px);pointer-events:none}
+.fsft{display:flex;gap:10px;padding-top:10px}.fsft .btn{flex:1;min-height:52px;font-size:17px}.fsft .btn.p{flex:2}
+.fstip{text-align:center;color:#8a949b;font-size:12px;padding-top:6px}
+@media (orientation:landscape) and (max-height:500px){.fstip{display:none}.fshd{padding:0 6px 4px}}
+
 
 </style>
 <style media="print">
@@ -749,7 +760,7 @@ const app=$('#app');
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 
 /* ========== 本機資料庫（IndexedDB） ========== */
-const KEYS=['settings','daily','checks','inspects','defects','plans','boq','logs','tbx'];const OBJK=['settings','tbx'];
+const KEYS=['settings','daily','checks','inspects','defects','plans','boq','logs','tbx','wbs'];const OBJK=['settings','tbx'];
 const S={};
 const DB={db:null,
  async open(){try{this.db=await new Promise((res,rej)=>{const r=indexedDB.open('xuyuan-toolbox',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){this.db=null}},
@@ -769,6 +780,8 @@ const IC={
  log:'<path d="M5 3h12l2 2v16H5zM8 8h8M8 12h8M8 16h4M15 15l2 2 3-4"/>',
  chart:'<path d="M3 21h18M5 18c4 0 5-2 7-7s4-7 8-7M5 14h4M12 9h3"/>',
  backup:'<path d="M12 3v12M7 10l5 5 5-5M4 17v4h16v-4"/>',
+ cam:'<path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="4"/>',
+ wbr:'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/>',
  meet:'<path d="M4 15a8 8 0 0116 0M2 15h20v3H2zM12 7v4M8.5 8.5l1.5 2.5M15.5 8.5L14 11"/>'};
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 
@@ -832,7 +845,7 @@ function pdfFlow(html){const name=pdfName(html),base=name.replace(/\.pdf$/,'');m
  on('[data-xsp]',()=>share([pdfFile]));on('[data-xsi]',()=>share(jpgs));on('[data-xdp]',()=>download(blob,name));
  on('[data-xdi]',async()=>{for(const f of jpgs){download(f,f.name);await new Promise(r=>setTimeout(r,INC?1500:400))}});
  on('[data-xo]',()=>{close();$('#print').innerHTML=html;setTimeout(()=>{try{window.print()}catch(e){toast('無法列印')}},300)})})}
-const proj=()=>S.settings.project||'（未設定工程名稱）';
+const proj=()=>S.settings.project||'旭源營造工具箱';
 const co=()=>S.settings.company||'台灣旭源營造工程股份有限公司';
 const metaHead=(title,extra='')=>`<div style="text-align:center;font-size:10pt">${esc(co())}</div><h2>${esc(title)}</h2><div class="meta"><span>工程名稱：${esc(proj())}</span>${extra}</div>`;
 function bindForm(root,obj){$$('[data-k]',root).forEach(el=>{const k=el.dataset.k;if(el.type==='checkbox')el.checked=!!obj[k];else el.value=obj[k]??'';el.addEventListener('input',()=>{obj[k]=el.type==='checkbox'?el.checked:el.value})})}
@@ -842,6 +855,8 @@ function sigPad(canvas,obj,key){const ctx=canvas.getContext('2d');const fit=()=>
 /* ========== 首頁 ========== */
 const TOOLS=[
  ['daily','daily','工地每日紀錄','天氣、出工人數、機具、今日施作、異常與照片，可匯出 Excel(CSV) 與列印'],
+ ['@camera.html','cam','白板相機','拍照疊上查驗白板、多人親簽、箭頭尺寸標註、改善前後對照，選構件自動帶入配筋'],
+ ['wbs','wbr','白板查驗紀錄','白板相機拍的照片紀錄，一筆一張報表（PDF）'],
  ['toolbox','meet','工具箱會議','危害因素告知單、每日酒測紀錄表・勞工手寫簽名・中文／中印版・PDF 與圖片分享'],
  ['checks','check','施工自主檢查表','6 種工項範本、★停留檢查點、手寫簽名、照片紀錄、列印'],
  ['inspects','insp','查驗紀錄表','設計值／實測值、初驗／複驗、施工照片、不合格一鍵轉缺失追蹤'],
@@ -871,7 +886,7 @@ V.home=()=>{setTop('旭源營造工具箱',true);
  <div class="tx"><h2>旭源營造工具箱</h2><p class="mute" style="margin:4px 0 0">${esc(proj())}　·　工地隨身工具，離線也能用${d?`　·　<span class="tag ng">${d} 項缺失待改善</span>`:''}</p></div></section>
  <div class="tools">${TOOLS.map(([k,ic,t,s])=>`<button class="tool" data-go="${k}"><span class="ic">${icon(ic)}</span><span><b>${t}</b><small>${s}</small></span><span class="ar">›</span></button>`).join('')}</div>
  <p class="mute" style="text-align:center;margin-top:20px">資料只存在這台裝置的瀏覽器・換手機或清除瀏覽資料前請先到「設定與備份」匯出備份檔</p>`;
- $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))};
+ $$('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g[0]==='@')location.href=g.slice(1);else go(g)})};
 
 /* ========== 1. 工地每日紀錄 ========== */
 const WEA=['晴','多雲','陰','陣雨','雨','豪雨','颱風'];
@@ -1196,7 +1211,7 @@ V.sched=()=>{setTop('施工進度 S 曲線');
 /* ========== 工具箱會議：危害因素告知單／每日酒測紀錄表（移植自「工地通」原型） ========== */
 {
 const $i=id=>document.getElementById(id);
-const CO0='旭源營造工程股份有限公司', PROJ0='金像電子中壢五廠廠房新建工程';
+const CO0='旭源營造工程股份有限公司', PROJ0='旭源營造工具箱';
 let CO=CO0, PROJ_FULL=PROJ0;
 const VENDORS0=[["旭源","工務部"],["士方","點工"],["禾運","點工"],["秦朗","土方"],["新建雄","鋼筋"],["木川","模板"],["今元泰","壓送"],["永龍","機電"],["禹丞","水車"],["富興","鷹架"],["泰榮","圍籬"],["綠第","景觀"],["易呈","粉光"],["兆昌","放樣"],["銓修","輕隔間"],["維家","紅火蟻"],["公司工","旭源"],["動次","開工"],["信興","點井"],["叡典","油漆"],["新光","保全"],["信連","吊卡"],["國弘","投影機"],["杰林","美化帆布"],["順億","點工"],["銘興","預壘樁"],["駿宇","施工架"],["上穩","勞安"],["邑典","安全支撐"],["勝湘","園藝"],["日泰","切割植筋"],["鼎祐","安全觀測"],["營豐","營建廢棄物"],["實毅","鐵工"]];
 const RECENT0=["旭源","士方","秦朗","邑典"];
@@ -1326,8 +1341,8 @@ function alcCheck(){const v=$i('tbAlc').value;const bad=v!==''&&+v>TB.thr;
   $i('tbAlcWarn').innerHTML=bad?`<div class="alc-bad">⚠ 酒測值 ${esc(v)} mg/L 超過基準 ${TB.thr.toFixed(2)}，不得進場作業${TB.lang==='id'?' / Dilarang bekerja':''}</div>`:''}
 function tbAddSig(){
   const v=$i('tbVendor').value;if(!v||v==='__new'){toast('請先選擇廠商');return}
-  if(!PADS.w.dirty){toast('請先簽名');return}
-  const img=PADS.w.data();if(!img){toast('請先簽名');return}
+  if(!PADS.w.dirty&&!FSIMG){toast('請先簽名');return}
+  const img=PADS.w.dirty?PADS.w.data():FSIMG;if(!img){toast('請先簽名');return}FSIMG=null;
   const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
   const alc=$i('tbAlc').value===''?'':(+$i('tbAlc').value).toFixed(2);
   TB.sigs.push({id:uid(),ts:Date.now(),dev:devId(),v,name:$i('tbName').value.trim(),alc,t,img,synced:false});tbSave();cloudState();
@@ -1537,6 +1552,28 @@ function tbInitUI(){
   if(TB.boss.d)paint('padD',TB.boss.d);if(TB.boss.s)paint('padS',TB.boss.s);
   tbLive();$i('tbOutBox').style.display='none';OUT=[];
 }
+/* ---------- 全螢幕簽名 ---------- */
+let FSIMG=null;
+function fullSign(role){
+  const bi=TB.lang==='id';
+  const who=role==='w'?(($i('tbVendor').value&&$i('tbVendor').value!=='__new'?$i('tbVendor').value:'（未選廠商）')+($i('tbName').value.trim()?'・'+$i('tbName').value.trim():'')):role==='d'?'工地主任':'安衛管理員（兼酒測檢測人員）';
+  const canAdd=role==='w'&&$i('tbVendor').value&&$i('tbVendor').value!=='__new';
+  const ov=document.createElement('div');ov.className='fsov';
+  ov.innerHTML=`<div class="fshd"><b>${role==='w'?(bi?'勞工簽名 / Tanda tangan':'勞工簽名'):'主管簽核'}</b><span>${esc(who)}</span></div>
+   <div class="fsbody"><div class="fsline"></div><div class="fsx">${bi?'請在此簽名 / Tanda tangan di sini':'請在此簽名'}</div><canvas class="fscv"></canvas></div>
+   <div class="fsft"><button type="button" class="btn" data-c>${bi?'清除 / Hapus':'清除'}</button><button type="button" class="btn" data-x>取消</button><button type="button" class="btn p" data-ok>${canAdd?(bi?'完成並填入表單 / Selesai':'完成並填入表單'):'完成'}</button></div>
+   <div class="fstip">手機可轉成橫向，簽名空間更大</div>`;
+  document.body.append(ov);document.body.style.overflow='hidden';
+  try{if(ov.requestFullscreen&&!/iPhone|iPad/.test(navigator.userAgent))ov.requestFullscreen().catch(()=>{})}catch(e){}
+  const cv=ov.querySelector('.fscv'),pad=Pad(cv);pad.size();
+  const rs=()=>setTimeout(()=>pad.size(),250);addEventListener('resize',rs);addEventListener('orientationchange',rs);
+  const close=()=>{removeEventListener('resize',rs);removeEventListener('orientationchange',rs);document.body.style.overflow='';try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}ov.remove()};
+  ov.querySelector('[data-c]').onclick=()=>pad.clear();
+  ov.querySelector('[data-x]').onclick=close;
+  ov.querySelector('[data-ok]').onclick=()=>{const img=pad.dirty?pad.data():null;if(!img){toast('請先簽名');return}close();
+    if(role==='w'){PADS.w.clear();FSIMG=img;paint('padW',img);if(canAdd)tbAddSig();else toast('簽名已放入簽名框，請選擇廠商後按「確認簽名」')}
+    else{TB.boss[role]=img;TB.bossUpd[role]=Date.now();TB.bossDirty[role]=true;PADS[role].clear();paint(role==='d'?'padD':'padS',img);tbSave();tbBossState();toast('已完成'+(role==='d'?'工地主任':'安衛管理員')+'簽名')}};
+}
 V.toolbox=()=>{setTop('工具箱會議');
  CO=S.settings.company||CO0;PROJ_FULL=S.settings.project||PROJ0;
  app.innerHTML=`<div id="tbx">
@@ -1577,7 +1614,7 @@ V.toolbox=()=>{setTop('工具箱會議');
   <div id="tbAlcWarn"></div>
   <label class="f" id="lbPad">請在框內簽名</label>
   <canvas class="pad" id="padW"></canvas>
-  <div class="padbar"><span id="lbHint">手指直接簽名</span><button type="button" id="lbClear">清除重簽</button></div>
+  <div class="padbar"><span id="lbHint">手指直接簽名</span><span class="row" style="gap:6px"><button type="button" class="fsb" data-fs="w">⛶ 全螢幕簽名</button><button type="button" id="lbClear">清除重簽</button></span></div>
   <div class="btnrow"><button type="button" class="btn p" id="lbOK">✓ 確認簽名，填入表單</button></div>
   <div class="counter"><div><b id="cAll">0</b>已簽名</div><div><b id="cVen">0</b>廠商數</div><div><b id="cBad" style="color:var(--ng)">0</b>酒測不合格</div></div>
   <div class="live" id="tbLive"></div>
@@ -1589,9 +1626,9 @@ V.toolbox=()=>{setTop('工具箱會議');
 <div class="card">
   <h2>主管簽核</h2>
   <label class="f">工地主任</label><canvas class="pad sm" id="padD"></canvas>
-  <div class="padbar"><span id="stD">未簽</span><button type="button" id="clrD">清除</button></div>
+  <div class="padbar"><span id="stD">未簽</span><span class="row" style="gap:6px"><button type="button" class="fsb" data-fs="d">⛶ 全螢幕簽名</button><button type="button" id="clrD">清除</button></span></div>
   <label class="f">安衛管理員（兼酒測檢測人員）</label><canvas class="pad sm" id="padS"></canvas>
-  <div class="padbar"><span id="stS">未簽</span><button type="button" id="clrS">清除</button></div>
+  <div class="padbar"><span id="stS">未簽</span><span class="row" style="gap:6px"><button type="button" class="fsb" data-fs="s">⛶ 全螢幕簽名</button><button type="button" id="clrS">清除</button></span></div>
 </div>
 <div class="card">
   <h2>產生表單</h2>
@@ -1612,7 +1649,8 @@ V.toolbox=()=>{setTop('工具箱會議');
  PADS.w.size();PADS.d.size();PADS.s.size();
  PADS.d.onend=()=>{TB.boss.d=PADS.d.data();TB.bossUpd.d=Date.now();TB.bossDirty.d=true;tbSave();tbBossState()};
  PADS.s.onend=()=>{TB.boss.s=PADS.s.data();TB.bossUpd.s=Date.now();TB.bossDirty.s=true;tbSave();tbBossState()};
- $i('lbClear').onclick=()=>PADS.w.clear();
+ $i('lbClear').onclick=()=>{PADS.w.clear();FSIMG=null};
+ $i('tbx').querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>fullSign(b.dataset.fs));
  $i('clrD').onclick=()=>{PADS.d.clear();TB.boss.d=null;TB.bossUpd.d=Date.now();TB.bossDirty.d=true;tbSave();tbBossState()};
  $i('clrS').onclick=()=>{PADS.s.clear();TB.boss.s=null;TB.bossUpd.s=Date.now();TB.bossDirty.s=true;tbSave();tbBossState()};
  $i('lbOK').onclick=tbAddSig;$i('tbGo').onclick=tbBuild;$i('tbPdf').onclick=tbSavePDF;$i('tbJpg').onclick=tbSaveImg;
@@ -1629,6 +1667,27 @@ V.toolbox=()=>{setTop('工具箱會議');
 };
 }
 
+
+/* ========== 白板查驗紀錄（白板相機拍的） ========== */
+V.wbs=()=>{setTop('白板查驗紀錄');const L=[...S.wbs].sort((a,b)=>(b.t||0)-(a.t||0));
+ app.innerHTML=`<div class="row" style="margin-bottom:12px"><a class="btn p" href="camera.html" style="text-decoration:none">📷 開啟白板相機</a></div>
+ <div class="card" style="padding:0">${L.length?L.map(r=>`<div class="li" data-id="${r.id}"><img src="${r.photo}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px"><div class="x"><div class="t">${esc(r.no)}　${esc([r.trade,r.location].filter(Boolean).join('／'))}</div><div class="mute">${esc(r.date)}・${esc(r.photographer||'')}${r.status?'・'+esc(r.status)+' #'+esc(r.boardNo):''}${(r.signatures||[]).length?'・簽名 '+r.signatures.length+' 人':''}</div></div>${r.result?`<span class="tag ${r.result==='合格'?'ok':'ng'}">${esc(r.result)}</span>`:''}<span>›</span></div>`).join(''):'<p class="empty">尚無白板紀錄。用「白板相機」拍照後會出現在這裡。</p>'}</div>
+ <p class="mute">相機裡編輯過的照片會同步更新這裡的照片；判定「不合格」的照片已自動建立缺失追蹤。</p>`;
+ $$('.li[data-id]').forEach(e=>e.onclick=()=>wbDetail(L.find(r=>r.id===e.dataset.id)))};
+function wbHTML(r){const items=(r.items||[]).filter(i=>i.name||i.text),sg=r.signatures||[];
+ return metaHead('白板查驗紀錄',`<span>編號：${esc(r.no)}</span><span>日期：${esc(r.date)}</span>`)+
+ `<table><tr><th style="width:16%">工種</th><td>${esc(r.trade)}</td><th style="width:16%">位置</th><td>${esc(r.location)}</td></tr><tr><th>構件</th><td>${esc(r.member||'')}</td><th>查驗結果</th><td>${esc(r.result||'')}</td></tr><tr><th>拍照人</th><td>${esc(r.photographer||'')}</td><th>狀態</th><td>${esc([r.status&&(r.status+' #'+r.boardNo),r.note&&!r.status?r.note:''].filter(Boolean).join(' '))}</td></tr></table>
+ ${items.length?`<table><tr><th style="width:35%">白板項目</th><th>內容</th></tr>${items.map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.text)}</td></tr>`).join('')}</table>`:''}
+ <table><tr><th>現場照片</th></tr><tr><td style="text-align:center"><img src="${r.photo}" style="max-width:100%;max-height:430px;object-fit:contain"></td></tr></table>
+ <table><tr><th style="width:30%">查驗人員</th><th>簽名</th><th style="width:26%">簽名時間</th></tr>${sg.map(x=>`<tr><td>${esc(x.name)}${x.title?'<br>'+esc(x.title):''}</td><td>${x.png?`<img src="${x.png}" style="height:56px">`:''}</td><td>${esc(x.time||'')}</td></tr>`).join('')||'<tr><td colspan="3">無簽名</td></tr>'}</table>`}
+function wbDetail(r){modal(`<div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>${esc(r.no)}　${esc(r.trade)}</h3><button class="btn s" data-x>✕</button></div>
+ <img src="${r.photo}" style="width:100%;border-radius:10px;display:block" alt="白板照片">
+ <p class="mute">${esc(r.date)}・${esc(r.location)}${r.member?'・'+esc(r.member):''}${r.result?'・'+esc(r.result):''}</p>
+ <div class="row"><button class="btn p" data-pdf>報表 預覽・PDF・分享</button><button class="btn" data-img>下載照片</button><button class="btn d" data-del style="margin-left:auto">刪除紀錄</button></div>`,(d,close)=>{
+ d.querySelector('[data-x]').onclick=close;
+ d.querySelector('[data-pdf]').onclick=()=>{close();printHTML(wbHTML(r))};
+ d.querySelector('[data-img]').onclick=async()=>{const b=await (await fetch(r.photo)).blob();download(b,`${r.no}_${r.trade||'白板'}_${r.date}.jpg`)};
+ d.querySelector('[data-del]').onclick=async()=>{close();if(await ask('刪除白板紀錄 '+r.no+'？相機「照片」清單裡的照片不受影響。','刪除')){S.wbs=S.wbs.filter(x=>x!==r);save('wbs');V.wbs()}}})}
 /* ========== 10. 設定與備份 ========== */
 V.backup=()=>{setTop('設定與備份');const s=S.settings;
  const size=new Blob([JSON.stringify(S)]).size;
@@ -1642,7 +1701,7 @@ V.backup=()=>{setTop('設定與備份');const s=S.settings;
 <div class="card"><h3 style="font-size:17px;margin-bottom:6px">備份與還原</h3><p class="mute">目前資料約 ${(size/1048576).toFixed(1)} MB（含照片）。資料只存在這台裝置的瀏覽器，清除瀏覽資料、換手機或解除「加入主畫面」都可能遺失，請定期匯出備份檔並存到雲端硬碟。</p>
  <div class="row"><button class="btn p" id="ex">匯出備份檔 (.json)</button><button class="btn" id="im">從備份檔還原</button></div></div>
  <div class="card"><h3 style="font-size:17px;margin-bottom:6px">清除全部資料</h3><p class="mute">刪除這台裝置上所有紀錄與照片，無法復原。</p><button class="btn d" id="wipe">清除全部資料</button></div>
- <div class="card"><h3 style="font-size:17px;margin-bottom:6px">版本紀錄</h3><p class="mute" style="margin:0">v1.7：工具箱會議支援多台手機／平板雲端同步簽名，每筆簽名留存在 Google 試算表。v1.6：工具箱會議可把 PDF、圖片或文字摘要傳送到 LINE。v1.5：查驗紀錄表新增「自訂空白檢查表」，可建立、複製、編輯自己的範本。v1.4：查驗紀錄表可上傳施工照片（每項 3 張），輸出附查驗照片紀錄表、每頁 3 張。v1.3：廠商名稱簡化（秦朗、邑典、新建雄）。v1.2：危害告知單背面自動縮排，主管與安衛人員簽名固定在同一頁。v1.1：新增「工具箱會議」（危害因素告知單、每日酒測紀錄表）。v1.0 首版：工地每日紀錄、自主檢查表、查驗紀錄表、缺失追蹤、平面圖巡查、疊圖比對、鋼筋快查、施工日誌、進度 S 曲線、備份還原。</p></div>`;
+ <div class="card"><h3 style="font-size:17px;margin-bottom:6px">版本紀錄</h3><p class="mute" style="margin:0">v2.0：新增白板相機（camera.html）與白板查驗紀錄。v1.9：預設工程名稱改為「旭源營造工具箱」。v1.8：簽名欄新增全螢幕簽名。v1.7：工具箱會議支援多台手機／平板雲端同步簽名，每筆簽名留存在 Google 試算表。v1.6：工具箱會議可把 PDF、圖片或文字摘要傳送到 LINE。v1.5：查驗紀錄表新增「自訂空白檢查表」，可建立、複製、編輯自己的範本。v1.4：查驗紀錄表可上傳施工照片（每項 3 張），輸出附查驗照片紀錄表、每頁 3 張。v1.3：廠商名稱簡化（秦朗、邑典、新建雄）。v1.2：危害告知單背面自動縮排，主管與安衛人員簽名固定在同一頁。v1.1：新增「工具箱會議」（危害因素告知單、每日酒測紀錄表）。v1.0 首版：工地每日紀錄、自主檢查表、查驗紀錄表、缺失追蹤、平面圖巡查、疊圖比對、鋼筋快查、施工日誌、進度 S 曲線、備份還原。</p></div>`;
  bindForm(app,s);$('#sv').onclick=()=>{save('settings');toast('設定已儲存')};
  $('#cTest').onclick=async()=>{s.cloudUrl=(s.cloudUrl||'').trim();s.cloudKey=(s.cloudKey||'').trim();save('settings');const m=$('#cMsg');
   if(INC){m.textContent='線上分享版無法連到雲端，請用 GitHub 網址開啟後再設定。';return}
