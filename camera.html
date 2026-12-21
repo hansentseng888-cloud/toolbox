@@ -1,0 +1,1270 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1110">
+<title>白板相機｜旭源營造工具箱</title>
+<meta name="claude:search" content="工地用的白板相機網頁：相機畫面上疊一塊可拖曳縮放的查驗白板，填工程名稱、工種、位置、查驗項目與查驗人員簽名後拍照合成，可畫箭頭、圓圈、尺寸標註與浮水印，支援改善前／改善後對照。深色相機介面配黃色重點色。">
+<style>
+:root{
+  --chrome:#0f1110; --chrome-2:#1b1e1c; --chrome-line:#2c302d; --on-chrome:#f2f1ec; --on-chrome-2:#a9aca5;
+  --hi:#ffc21a; --hi-ink:#1a1400;
+  --sheet:#f6f5f0; --sheet-2:#ebe9e1; --ink:#161816; --ink-2:#565a54; --line:#d6d3c8;
+  --ok:#1f7a45; --err:#b3261e;
+  --acc:#f08a3c; --acc-ink:#2a1405; --before:#b4520f;
+  --r:14px; --tap:48px;
+  --sat:env(safe-area-inset-top); --sab:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--chrome);color:var(--on-chrome);overflow:hidden;
+  font:16px/1.45 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+::selection{background:var(--hi);color:var(--hi-ink)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* 主畫面 */
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.top{padding:calc(var(--sat) + 8px) 12px 8px;display:flex;align-items:center;gap:8px;min-height:56px}
+.proj{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:999px;background:var(--chrome-2);text-align:left}
+.proj b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:15px}
+.proj svg{width:18px;height:18px;color:var(--on-chrome-2)}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--chrome-2)}
+.wrap{flex:1;position:relative;display:grid;place-items:center;min-height:0}
+#stage{position:relative;overflow:visible;background:#000;touch-action:none}
+#stage video,#stage img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+#board{position:absolute;left:0;top:0;transform-origin:0 0;touch-action:none;box-shadow:0 2px 10px rgba(0,0,0,.35);border-radius:2px}
+#board.active{outline:2px dashed var(--hi);outline-offset:4px}
+#handle{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:var(--hi);color:var(--hi-ink);
+  display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.4);touch-action:none}
+#handle svg{width:20px;height:20px;pointer-events:none}
+.insp{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin-top:8px}
+.insp .chip{height:48px;text-align:left;border-radius:12px;display:flex;align-items:center;gap:10px;padding:0 14px}
+.insp .chip img{height:30px;max-width:90px;object-fit:contain}
+.insp .chip small{margin-left:auto;font-size:12px;color:var(--ink-2)}
+.insp .chip.on small{color:var(--sheet-2)}
+.resign{height:48px;padding:0 12px;border-radius:12px;font-size:14px;color:var(--ink-2)}
+.item.cus{grid-template-columns:1fr 1.2fr 44px}
+.item input.t{height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:16px;min-width:0}
+#padName{height:52px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;font-size:22px;font-weight:700;background:#fff;color:var(--ink)}
+.hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:rgba(15,17,16,.72);color:var(--on-chrome);font-size:13px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+.nocam{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:var(--on-chrome-2)}
+.bottom{padding:10px 16px calc(var(--sab) + 14px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.side{display:flex;gap:10px}
+.side.r{justify-content:flex-end}
+.tool{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:60px;font-size:12px;color:var(--on-chrome-2)}
+.tool span.ic{width:48px;height:48px;border-radius:50%;background:var(--chrome-2);display:grid;place-items:center;color:var(--on-chrome);position:relative}
+.badge{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--hi);color:var(--hi-ink);font-size:12px;font-weight:700;line-height:20px}
+.shutter{width:78px;height:78px;border-radius:50%;border:4px solid var(--on-chrome);padding:5px}
+.shutter i{display:block;width:100%;height:100%;border-radius:50%;background:var(--on-chrome);transition:transform .12s ease-out}
+.shutter:active i{transform:scale(.88)}
+.shutter:disabled{opacity:.4}
+.tool .ic.has{background-size:cover;background-position:center;box-shadow:inset 0 0 0 2px var(--on-chrome)}
+.tool .ic.has svg{display:none}
+/* 拍照模式：一般／改善前／改善後 */
+.modes{display:flex;justify-content:center;gap:4px;padding:6px 12px 0}
+.modes button{height:44px;padding:0 14px;border-radius:999px;font-size:14px;color:var(--on-chrome-2)}
+.modes button[aria-checked=true]{background:var(--chrome-2);color:var(--hi);font-weight:700}
+#ghost{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:.4;pointer-events:none;display:none}
+.pairtag{position:absolute;left:50%;top:10px;transform:translateX(-50%);height:36px;padding:0 14px;border-radius:999px;background:rgba(15,17,16,.8);color:var(--on-chrome);font-size:13px;font-weight:600;white-space:nowrap}
+/* 手機轉橫（未鎖直向）：按鈕移到右側直排，畫面留給相機 */
+@media (orientation:landscape) and (max-height:600px){
+  #app{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto}
+  .top{grid-area:1/1;min-height:0;padding:6px 12px 4px max(12px,env(safe-area-inset-left))}
+  .wrap{grid-area:2/1}
+  .modes{grid-area:3/1;padding:2px 12px calc(var(--sab) + 2px)}
+  .bottom{grid-area:1/2/4/3;grid-template-columns:none;grid-template-rows:1fr auto 1fr;justify-items:center;gap:8px;
+    padding:10px max(12px,env(safe-area-inset-right)) calc(var(--sab) + 10px) 8px}
+  .side{flex-direction:column;align-self:start}
+  .side.r{align-self:end}
+}
+
+/* 底部抽屜 */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88%;display:flex;flex-direction:column;background:var(--sheet);color:var(--ink);border-radius:20px 20px 0 0;
+  transform:translateY(105%);transition:transform .32s cubic-bezier(.16,1,.3,1);padding-bottom:var(--sab)}
+.sheet.on{transform:none}
+.sheet header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.sheet h2{margin:0;font-size:18px}
+.sheet .body{overflow:auto;padding:6px 16px 20px;-webkit-overflow-scrolling:touch}
+.done{height:40px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--sheet);font-weight:600}
+.f{padding:12px 0;border-bottom:1px solid var(--line)}
+.f>label,.f>.lab{display:block;font-size:13px;color:var(--ink-2);margin-bottom:6px}
+.f input,.f select{width:100%;height:var(--tap);padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:17px}
+.fixed{font-size:17px;font-weight:600;padding:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{height:36px;padding:0 14px;border-radius:999px;background:var(--sheet-2);font-size:15px;color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--sheet)}
+.item{display:grid;grid-template-columns:28px 1fr 1.3fr;align-items:center;gap:8px;padding:8px 0}
+.item input[type=checkbox]{width:24px;height:24px;accent-color:var(--ink)}
+.item input.v{height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:16px;min-width:0}
+.item .u{font-size:14px;color:var(--ink-2);min-width:48px}
+.item .nm{font-size:16px}
+.item .lg{font-size:12px;color:var(--ink-2)}
+.empty{color:var(--ink-2);font-size:14px;padding:6px 0}
+.signer{display:grid;grid-template-columns:96px 1fr 44px;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.signer img{width:96px;height:48px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+.signer small{display:block;color:var(--ink-2)}
+.del{width:44px;height:44px;display:grid;place-items:center;color:var(--ink-2)}
+.primary{width:100%;height:52px;border-radius:12px;background:var(--hi);color:var(--hi-ink);font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px}
+.primary:disabled{opacity:.45}
+.ghost{width:100%;height:48px;border-radius:12px;background:var(--sheet-2);font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{font-size:13px;color:var(--ink-2)}
+
+/* 簽名板 */
+#pad{position:fixed;inset:0;background:var(--sheet);color:var(--ink);display:none;flex-direction:column;padding:calc(var(--sat) + 10px) 14px calc(var(--sab) + 14px)}
+#pad.on{display:flex}
+#pad h3{margin:4px 0 2px;font-size:22px}
+#pad p{margin:0 0 10px;color:var(--ink-2);font-size:14px}
+#padArea{flex:1;position:relative;background:#fff;border:1px solid var(--line);border-radius:var(--r);touch-action:none;overflow:hidden}
+#padArea canvas{position:absolute;inset:0;width:100%;height:100%}
+#padArea .baseline{position:absolute;left:8%;right:8%;bottom:28%;border-bottom:2px dashed var(--line);pointer-events:none}
+#pad .acts{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin-top:12px}
+
+/* 照片清單 */
+.tabs{display:flex;gap:8px;padding:10px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ph{position:relative;display:block;width:100%;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--sheet-2);padding:0}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.tag{position:absolute;left:4px;top:4px;padding:2px 7px;border-radius:6px;background:rgba(15,17,16,.8);color:#fff;font-size:12px;font-weight:600}
+.tag.b{background:var(--before)}
+.tag.a{background:var(--ok)}
+.up{position:absolute;right:4px;bottom:4px;padding:1px 6px;border-radius:6px;background:rgba(246,245,240,.92);color:var(--ok);font-size:11px;font-weight:700;font-style:normal}
+.pr{padding:12px 0;border-bottom:1px solid var(--line)}
+.pr-h{font-size:15px;font-weight:600;margin-bottom:8px}
+.pr-h small{font-weight:400;color:var(--ink-2);margin-left:6px}
+.pr-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pr-add{aspect-ratio:3/4;border-radius:10px;border:2px dashed var(--line);font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink)}
+.row2 label{display:block;font-size:13px;color:var(--ink-2);margin-bottom:6px}
+.f textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:16px;resize:vertical}
+
+/* 照片編輯（對齊「工地相機」操作：取消／浮水印、工具列、六色、儲存） */
+#ed{position:fixed;inset:0;background:#000;display:none;flex-direction:column;color:var(--on-chrome)}
+#ed.on{display:flex}
+.ed-top{display:flex;justify-content:space-between;align-items:center;padding:calc(var(--sat) + 4px) 6px 4px;min-height:52px}
+.ed-top button{height:44px;padding:0 12px;color:var(--acc);font-size:18px;font-weight:600;display:flex;align-items:center;gap:6px}
+#sheetWm input[readonly]{background:transparent;color:var(--ink-2)}
+.ed-delete{display:block;width:100%;height:48px;margin-top:18px;border-radius:12px;background:var(--sheet-2);color:#b3261e;font-size:16px;font-weight:600}
+#edWrap{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+#edCv{display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.ed-hint{padding:8px 16px;font-size:14px;color:var(--on-chrome-2)}
+.ed-panel{background:var(--chrome-2);padding:8px 6px calc(var(--sab) + 12px)}
+.ed-tools{display:grid;grid-template-columns:repeat(7,1fr)}
+.ed-tools button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--on-chrome-2);padding:2px 0}
+.ed-tools .ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--on-chrome);font-weight:600;font-size:19px;letter-spacing:-.02em}
+.ed-tools button[aria-pressed=true]{color:var(--on-chrome)}
+.ed-tools button[aria-pressed=true] .ic{background:#b5561e;color:#fff}
+.ed-colors{display:flex;align-items:center;gap:clamp(6px,2.4vw,10px);padding:10px 8px 12px}
+.sw{flex:none;width:clamp(32px,9.6vw,38px);height:clamp(32px,9.6vw,38px);border-radius:50%;border:2px solid rgba(255,255,255,.22)}
+.sw[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
+.ed-undo{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;color:var(--acc)}
+.ed-undo:disabled{opacity:.3}
+.ed-save{display:block;width:100%;height:54px;border-radius:999px;background:#d77a35;color:#fff;font-size:20px;font-weight:700;letter-spacing:.2em}
+
+/* 拍照閃光、待上傳 */
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+#flash.on{animation:flash .35s cubic-bezier(.16,1,.3,1)}
+@keyframes flash{from{opacity:.85}to{opacity:0}}
+.queue{min-height:40px;padding:4px 12px;border-radius:12px;background:#ffd54a;color:#2a1d00;font-size:13.5px;font-weight:700;line-height:1.25;text-align:left;max-width:52vw}
+.queue.off{background:#d9541e;color:#fff}
+.toast{position:fixed;left:50%;top:calc(var(--sat) + 64px);transform:translate(-50%,-20px);opacity:0;background:var(--on-chrome);color:var(--chrome);padding:10px 16px;border-radius:12px;font-size:15px;transition:.3s cubic-bezier(.16,1,.3,1);pointer-events:none;width:max-content;max-width:88vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <button class="proj" id="btnProj" aria-label="切換工程">
+      <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg>
+      <b id="projName">—</b>
+    </button>
+    <button class="queue" id="queue" hidden></button>
+    <button class="icon-btn" id="btnSet" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="wrap" id="wrap">
+    <div id="stage">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="board" aria-label="白板（可拖曳、雙指縮放）"></canvas>
+      <div id="handle" aria-label="拖曳調整白板大小"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></div>
+      <div class="hint" id="hint">拖白板移位 · 拖黃色角落縮放</div>
+      <button class="pairtag" id="pairTag" hidden></button>
+    </div>
+    <div class="nocam" id="nocam">
+      <svg viewBox="0 0 24 24" style="width:40px;height:40px"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      <div id="nocamMsg">無法開啟相機</div>
+      <label class="primary" style="width:auto;padding:0 22px">改用拍照／選照片<input type="file" accept="image/*" capture="environment" id="filePick" hidden></label>
+    </div>
+  </div>
+  <div class="modes" id="modes" role="radiogroup" aria-label="拍照模式">
+    <button role="radio" data-m="">一般</button><button role="radio" data-m="改善前">改善前</button><button role="radio" data-m="改善後">改善後</button>
+  </div>
+  <div class="bottom">
+    <div class="side">
+      <button class="tool" id="btnPhotos"><span class="ic" id="lastThumb"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></span>照片</button>
+      <button class="tool" id="btnBoard"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M8 9v11M3 14.5h18"/></svg></span>白板內容</button>
+    </div>
+    <button class="shutter" id="btnShoot" aria-label="拍照"><i></i></button>
+    <div class="side r">
+      <button class="tool" id="btnSign"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17c3-1 4-8 6-8s0 7 2 7 3-4 5-4 2 3 5 3"/><path d="M3 21h18"/></svg><span class="badge" id="signCount" hidden>0</span></span>查驗簽名</button>
+    </div>
+  </div>
+</div>
+
+<div id="ed" role="dialog" aria-label="編輯照片">
+  <div class="ed-top">
+    <button id="edCancel">取消</button>
+    <button id="edWm"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h16"/></svg>浮水印</button>
+  </div>
+  <div id="edWrap"><canvas id="edCv" aria-label="照片（可畫標註）"></canvas></div>
+  <div class="ed-hint" id="edHint">按住浮水印可以拖動位置</div>
+  <div class="ed-panel">
+    <div class="ed-tools" id="edTools">
+      <button data-t="pen"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span>畫筆</button>
+      <button data-t="arrow"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M9 5h10v10"/></svg></span>箭頭</button>
+      <button data-t="circle"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></svg></span>圓圈</button>
+      <button data-t="rect"><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/></svg></span>方框</button>
+      <button data-t="text"><span class="ic">Aa</span>文字</button>
+      <button data-t="dim"><span class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/></svg></span>尺寸</button>
+      <button data-t="erase"><span class="ic"><svg viewBox="0 0 24 24"><path d="M20 20H9l-5-5a2 2 0 0 1 0-3l9-9a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8"/><path d="M8.5 7.5l8 8"/></svg></span>擦除</button>
+    </div>
+    <div class="ed-colors" id="edColors">
+      <button class="ed-undo" id="edUndo" aria-label="復原"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+    </div>
+    <button class="ed-save" id="edSave">儲存</button>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<section class="sheet" id="sheetPhotos" aria-label="照片">
+  <header><h2 id="phTitle">照片</h2><button class="done" data-close>完成</button></header>
+  <div class="body">
+    <div class="tabs" id="phTabs"><button class="chip" data-g="all">全部</button><button class="chip" data-g="pair">改善對照</button></div>
+    <div id="phList"></div>
+    <p class="note">照片存在這支手機，點開可再畫標註、改浮水印；儲存後會重新存相簿，工具箱「白板查驗紀錄」的照片也會一起更新。</p>
+  </div>
+</section>
+
+<section class="sheet" id="sheetWm" aria-label="浮水印">
+  <header><h2>浮水印</h2><button class="done" data-close>完成</button></header>
+  <div class="body">
+    <div class="f"><div class="lab">顯示在照片上</div><div class="chips" id="wmOn"></div></div>
+    <div class="f row2"><div><label for="wNo">編號</label><input id="wNo" inputmode="numeric" autocomplete="off"></div><div><label for="wTrade">工種</label><input id="wTrade" autocomplete="off"></div></div>
+    <div class="f"><div class="lab">狀態</div><div class="chips" id="wmSt"></div><p class="note" id="wmLock" hidden>已和另一張配成改善前／改善後，編號與狀態不能改。</p></div>
+    <div class="f" style="border:0"><label for="wDate">日期</label><input id="wDate" autocomplete="off"></div>
+    <p class="note">按住照片上的浮水印可以拖動位置。</p>
+    <button class="ed-delete" id="edDel">刪除這張照片</button>
+  </div>
+</section>
+
+<section class="sheet" id="sheetText" aria-label="輸入文字">
+  <header><h2 id="txtTitle">文字</h2><button class="done" id="txtOk">完成</button></header>
+  <div class="body"><div class="f" style="border:0"><input id="fText" autocomplete="off" enterkeyhint="done" placeholder="輸入要標示的文字"></div></div>
+</section>
+
+<section class="sheet" id="sheetBoard" aria-label="白板內容">
+  <header><h2>白板內容</h2><button class="done" data-close>完成</button></header>
+  <div class="body">
+    <div class="f"><div class="lab">工程名稱（固定，由管理者設定）</div><div class="fixed" id="fProj"></div></div>
+    <div class="f"><label for="fMember">構件（選了會自動帶入配筋）</label><input id="fMember" list="mList" autocomplete="off" placeholder="例：3F-CA1、2F-GA1g、B1-W2"><datalist id="mList"></datalist><p class="note" id="mNote"></p></div>
+    <div class="f"><div class="lab">查驗判定（不合格會自動建立缺失追蹤）</div><div class="chips" id="cResult"></div></div>
+    <div class="f"><label for="fDate">日期</label><input type="date" id="fDate"></div>
+    <div class="f"><label for="fTrade">工種（點選或手打）</label><input id="fTrade" autocomplete="off" placeholder="例：混凝土"><div class="chips" id="cTrade"></div></div>
+    <div class="f"><label for="fLoc">位置（點選或手打）</label><input id="fLoc" autocomplete="off" placeholder="樓層／軸線／區域"><div class="chips" id="cLoc"></div></div>
+    <div class="f" style="border:0"><div class="lab">白板項目（依工種帶出，可取消勾選、改內容）</div><div id="items"></div>
+      <button class="ghost" id="btnAddItem" style="margin-top:10px">＋ 自訂項目（自己打字）</button></div>
+  </div>
+</section>
+
+<section class="sheet" id="sheetSign" aria-label="查驗簽名">
+  <header><h2>查驗簽名</h2><button class="done" data-close>完成</button></header>
+  <div class="body">
+    <div id="signers"></div>
+    <div class="f" style="border:0">
+      <div class="lab">點姓名加入白板。「已存簽名」直接帶入，沒簽過的會開手寫板。</div>
+      <div id="cInsp"></div>
+      <div style="margin-top:14px"><button class="primary" id="btnPad"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>其他人手寫簽名</button></div>
+      <p class="note">簽名會記在這支手機，下次點姓名就好，不用再簽。要重簽：點姓名旁的「重簽」。</p>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sheetSet" aria-label="設定">
+  <header><h2>設定</h2><button class="done" data-close>完成</button></header>
+  <div class="body">
+    <div class="f"><label for="fProjSel">目前工程</label><select id="fProjSel"></select></div>
+    <div class="f"><label for="fWho">拍攝者</label><input id="fWho" placeholder="你的姓名（記在這支手機）"></div>
+    <div class="f"><div class="lab">資料存放</div><div class="fixed" id="fAcct"></div></div>
+    <div class="f"><label for="cfgTrades">工種（每行一個）</label><textarea id="cfgTrades" rows="4"></textarea></div>
+    <div class="f"><label for="cfgLocs">常用位置（每行一個；拍過的位置也會自動出現）</label><textarea id="cfgLocs" rows="3" placeholder="例：3F／C2 柱"></textarea></div>
+    <div class="f"><label for="cfgInsp">查驗人員（每行：姓名,職稱）</label><textarea id="cfgInsp" rows="3" placeholder="例：王小明,旭源營造／品管"></textarea></div>
+    <div class="f"><label for="cfgItems">白板項目（每行：工種,項目,內容,單位）</label><textarea id="cfgItems" rows="5"></textarea>
+      <button class="ghost" id="cfgSave" style="margin-top:10px">儲存清單</button></div>
+    <div class="f"><div class="lab">構件清單（選構件自動帶入配筋）</div><p class="note" id="memNote"></p>
+      <label class="ghost" style="display:flex;align-items:center;justify-content:center">匯入構件 CSV<input type="file" accept=".csv,text/csv" id="memFile" hidden></label>
+      <button class="ghost" id="memFmt" style="margin-top:8px">CSV 格式說明</button><p class="note" id="memHelp" hidden>每行一個構件：構件代號,棟別,樓層,構件類型,軸線,構件編號,配筋<br>配筋用「名稱=內容」並以分號隔開，例如：<br>A-2F-S2-1-01,A,2F,梁,C～D／3,S2-1,上層筋=4-#8;下層筋=3-#8;箍筋=#4@15<br>第一行若是標題會自動略過；配筋請依結構圖說填寫。</p><button class="ghost" id="memReset" style="margin-top:8px">改回網站附的結構構件清單</button></div>
+    <div class="f" style="border:0"><button class="ghost" id="btnReload">重新讀取設定</button><p class="note" id="srcNote"></p>
+      <a class="ghost" href="index.html#wbs" style="display:flex;align-items:center;justify-content:center;margin-top:10px;text-decoration:none">回工具箱（白板查驗紀錄、缺失追蹤）</a></div>
+  </div>
+</section>
+
+<div id="pad" role="dialog" aria-label="簽名板">
+  <input id="padName" placeholder="查驗者姓名" autocomplete="off">
+  <p>用手指在白框內寫簽名（手機可橫拿，板子會變寬）</p>
+  <div id="padArea"><div class="baseline"></div><canvas id="padCv"></canvas></div>
+  <div class="acts"><button class="ghost" id="padCancel">取消</button><button class="ghost" id="padClear">清除重簽</button><button class="primary" id="padOk">簽好了</button></div>
+</div>
+
+<div id="flash"></div>
+<div class="toast" id="toast"></div>
+<script>
+/* 單機核心：取代 v2 的 Supabase 雲端核心。資料寫進旭源營造工具箱（index.html）同一個手機資料庫 */
+const XY = (() => {
+  const dbp = new Promise((ok, no) => { const r = indexedDB.open('xuyuan-toolbox', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) });
+  const kvGet = async k => { const d = await dbp; return new Promise((ok, no) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error) }) };
+  const kvSet = async (k, v) => { const d = await dbp; return new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error('手機空間不足')) }) };
+  const uuid = () => crypto.randomUUID ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c === 'x' ? r : (r&3|8)).toString(16) });
+  return { kvGet, kvSet, uuid, me: { id: 'local', email: '' }, pendingCount: async () => 0, onQueue: () => {}, flush: () => {} };
+})();
+</script>
+
+<script>
+const $ = s => document.querySelector(s);
+const LS = { get(k, d){ try{ const v = localStorage.getItem('wb.'+k); return v==null ? d : JSON.parse(v) }catch{ return d } },
+             set(k, v){ try{ localStorage.setItem('wb.'+k, JSON.stringify(v)) }catch{} } };
+const pad2 = n => String(n).padStart(2,'0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}` };
+const nowStr = () => { const d = new Date(); return `${d.getFullYear()}/${pad2(d.getMonth()+1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
+const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('on'), 2200) };
+
+/* ---------- 假資料（試算表範例列；雲端未設定時使用） ---------- */
+function demoLegend(){
+  const c = document.createElement('canvas'); c.width = 240; c.height = 300; const x = c.getContext('2d');
+  x.fillStyle='#fff'; x.fillRect(0,0,240,300); x.strokeStyle='#111'; x.lineWidth=6; x.strokeRect(30,20,180,260);
+  x.lineWidth=2; x.strokeRect(48,38,144,224); x.fillStyle='#111';
+  [[62,52],[120,52],[178,52],[62,248],[120,248],[178,248],[62,150],[178,150]].forEach(([a,b])=>{x.beginPath();x.arc(a,b,9,0,7);x.fill()});
+  return c.toDataURL('image/png');
+}
+const DEMO = {
+  projects:[{code:'範例-001',name:'範例工程',owner:'範例建設股份有限公司',contractor:'範例營造股份有限公司'}],
+  trades:[{project:'範例-001',name:'鋼筋',order:1},{project:'範例-001',name:'模板',order:2},{project:'範例-001',name:'混凝土',order:3}],
+  locations:[{project:'範例-001',name:'1F／A～B軸／東側',order:1},{project:'範例-001',name:'B1／C軸／核心區',order:2},{project:'範例-001',name:'2F／3-5軸／西側外牆',order:3}],
+  items:[{project:'範例-001',trade:'混凝土',name:'設計強度',value:'280',unit:'kgf/cm²',legend:''},
+         {project:'範例-001',trade:'混凝土',name:'坍度',value:'18',unit:'cm',legend:''},
+         {project:'範例-001',trade:'鋼筋',name:'主筋間距',value:'15',unit:'cm',legend:'範例-梁斷面配筋.jpg',legendData:''}],
+  inspectors:[{project:'範例-001',name:'範例查驗甲',title:'範例營造／品管'},{project:'範例-001',name:'範例查驗乙',title:'範例建設／監造'}]
+};
+
+/* 單機版預設清單：可在「設定」修改。白板項目只給名稱與單位，數值請依設計圖說現場填寫 */
+const DEF_CFG = {
+  trades: ['鋼筋', '模板', '混凝土', '放樣', '開挖', '防水', '機電', '其他'],
+  locations: [],
+  inspectors: [],
+  items: [
+    { trade:'鋼筋', name:'主筋', value:'', unit:'' }, { trade:'鋼筋', name:'箍筋間距', value:'', unit:'cm' },
+    { trade:'鋼筋', name:'搭接長度', value:'', unit:'cm' }, { trade:'鋼筋', name:'保護層', value:'', unit:'cm' },
+    { trade:'模板', name:'斷面尺寸', value:'', unit:'cm' }, { trade:'模板', name:'垂直度', value:'', unit:'' },
+    { trade:'混凝土', name:'設計強度', value:'', unit:'kgf/cm²' }, { trade:'混凝土', name:'坍度', value:'', unit:'cm' },
+    { trade:'混凝土', name:'試體組數', value:'', unit:'組' } ]
+};
+/* ---------- 狀態 ---------- */
+let CFG = null, SRC = 'demo';
+const S = {
+  member: null, result: '',
+  proj: LS.get('proj', ''), date: today(), trade: '', loc: '',
+  items: [],            // {name,value,unit,legendData,on}
+  signers: [],          // {name,title,png,time,img}
+  status: '', pair: null, pairNo: '',   // 拍照模式：''／改善前／改善後（改善後對應的改善前照片）
+  box: LS.get('box', { x: .04, y: .5, w: .62 }) // 白板位置：相對畫面比例
+};
+const imgCache = {};
+function img(src){ if(!src) return null; if(imgCache[src]) return imgCache[src];
+  const i = new Image(); i.onload = renderBoard; i.src = src; return imgCache[src] = i; }
+
+let MEMBERS = [];
+let CAMCFG = null;
+async function loadConfig(){
+  const st = (await XY.kvGet('settings').catch(() => null)) || {}, c = st.camCfg || {};
+  CAMCFG = { trades: c.trades || DEF_CFG.trades, locations: c.locations || DEF_CFG.locations, inspectors: c.inspectors || DEF_CFG.inspectors,
+    items: c.items || DEF_CFG.items, members: c.members || [] };
+  // 構件：自行匯入的優先；否則用網站附的結構構件清單（members.json，讀過一次存手機，離線也能用）
+  let mem = CAMCFG.members, memSrc = mem.length ? '自行匯入' : '';
+  if (!mem.length){
+    try{ const r = await fetch('members.json', { cache: 'no-cache' }); if (r.ok){ mem = await r.json(); await XY.kvSet('camMembersPreset', mem) } }catch(e){}
+    if (!mem.length) mem = (await XY.kvGet('camMembersPreset').catch(() => null)) || [];
+    if (mem.length) memSrc = '金像電子中壢五廠結構配筋';
+  }
+  CAMCFG.memSrc = memSrc;
+  MEMBERS = mem.filter(m => m.active !== false);
+  const pid = 'local', recent = LS.get('recentLocs', []);
+  CFG = { projects: [{ code: pid, name: st.project || '旭源營造工具箱' }],
+    trades: CAMCFG.trades.map(n => ({ project: pid, name: n })),
+    locations: [...new Set([...CAMCFG.locations, ...recent])].map(n => ({ project: pid, name: n })),
+    items: CAMCFG.items.map(i => ({ project: pid, trade: i.trade, name: i.name, value: i.value ?? '', unit: i.unit ?? '', legendData: '' })),
+    inspectors: CAMCFG.inspectors.map(i => ({ project: pid, name: i.name, title: i.title || '' })) };
+  SRC = 'local';
+  $('#srcNote').textContent = '資料存在這支手機，拍好的照片會存進工具箱「白板查驗紀錄」';
+  S.proj = pid;
+  $('#mList').innerHTML = MEMBERS.map(m => `<option value="${esc(m.member_key)}">${esc(m.mtype)} ${esc(m.member_no || '')} ${esc(m.floor || '')}</option>`).join('');
+  applyProject();
+  const want = new URLSearchParams(location.search).get('member');
+  if (want) setMember(want);
+  renderResult();
+}
+/* 構件：帶入工種、位置與設計配筋（配筋只此一個來源：members.rebar） */
+function setMember(key){
+  const m = MEMBERS.find(x => x.member_key === String(key).trim());
+  S.member = m || null; $('#fMember').value = m ? m.member_key : key;
+  $('#mNote').textContent = m ? `${m.mtype}・${[m.building, m.floor, m.axis].filter(Boolean).join(' ')}` : (key ? '清單裡沒有這個構件（可照樣拍，不連構件）' : '');
+  S.items = S.items.filter(i => !i.rebar);           // 先拿掉上一個構件的配筋，避免帶錯
+  if (!m){ fillForm(); renderItems(); renderBoard(); return }
+  setTrade('鋼筋'); S.loc = [m.floor, m.axis, m.member_no].filter(Boolean).join('／');
+  S.items = [{ name: '構件', text: `${m.member_no || m.member_key}（${m.mtype}）`, on: true, custom: true, rebar: true },
+    ...Object.entries(m.rebar || {}).map(([k, v]) => ({ name: k, text: String(v), on: true, custom: true, rebar: true })), ...S.items.map(i => i.custom || /\d/.test(i.text) ? i : { ...i, on: false })];
+  fillForm(); renderItems(); renderBoard();
+}
+$('#fMember').onchange = e => setMember(e.target.value);
+function renderResult(){ chips($('#cResult'), ['未判定', '合格', '不合格'], S.result || '未判定', v => { S.result = v === '未判定' ? '' : v; renderResult() }) }
+const ofProj = arr => (arr||[]).filter(r => r.project === S.proj);
+const curProj = () => CFG.projects.find(p=>p.code===S.proj) || {name:'（未選工程）'};
+
+function applyProject(){
+  LS.set('proj', S.proj);
+  $('#projName').textContent = curProj().name; $('#fProj').textContent = curProj().name;
+  $('#fProjSel').innerHTML = CFG.projects.map(p=>`<option value="${esc(p.code)}"${p.code===S.proj?' selected':''}>${esc(p.name)}</option>`).join('');
+  const tr = ofProj(CFG.trades), lc = ofProj(CFG.locations);
+  if (!S.trade) S.trade = tr[0]?.name || '';
+  if (!S.loc) S.loc = lc[0]?.name || '';
+  fillForm(); setTrade(S.trade);
+}
+const esc = s => String(s??'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- 白板內容表單 ---------- */
+function chips(el, list, cur, onPick){
+  el.innerHTML = list.map(n=>`<button class="chip${n===cur?' on':''}">${esc(n)}</button>`).join('');
+  [...el.children].forEach((b,i)=> b.onclick = () => onPick(list[i]));
+}
+function fillForm(){
+  $('#fDate').value = S.date; $('#fTrade').value = S.trade; $('#fLoc').value = S.loc;
+  chips($('#cTrade'), ofProj(CFG.trades).map(t=>t.name), S.trade, setTrade);
+  chips($('#cLoc'), ofProj(CFG.locations).map(t=>t.name), S.loc, v => { S.loc = v; fillForm(); renderBoard(); });
+}
+function setTrade(t){
+  S.trade = t;
+  const custom = S.items.filter(i=>i.custom);       // 自訂項目換工種時保留
+  S.items = ofProj(CFG.items).filter(i=>i.trade===t)
+    .map(i=>({ name:i.name, text:`${i.value??''} ${i.unit??''}`.trim(), legendData:i.legendData, on:true })).concat(custom);
+  fillForm(); renderItems(); renderBoard();
+}
+function renderItems(){
+  const el = $('#items');
+  el.innerHTML = S.items.map((it,i)=> it.custom
+    ? `<div class="item cus"><input class="t" data-n="${i}" value="${esc(it.name)}" placeholder="項目名稱"><input class="t" data-v="${i}" value="${esc(it.text)}" placeholder="內容（可含單位）">
+       <button class="del" data-x="${i}" aria-label="刪除此項"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`
+    : `<div class="item"><input type="checkbox" data-i="${i}" ${it.on?'checked':''} aria-label="${esc(it.name)}">
+       <span><span class="nm">${esc(it.name)}</span>${it.legendData?'<br><span class="lg">附圖例</span>':''}</span>
+       <input class="v" data-v="${i}" value="${esc(it.text)}"></div>`).join('')
+    || '<div class="empty">此工種在試算表沒有白板項目，可用下方「自訂項目」自己打。</div>';
+  el.querySelectorAll('[data-i]').forEach(c=> c.onchange = () => { S.items[c.dataset.i].on = c.checked; renderBoard() });
+  el.querySelectorAll('[data-v]').forEach(c=> c.oninput = () => { S.items[c.dataset.v].text = c.value; renderBoard() });
+  el.querySelectorAll('[data-n]').forEach(c=> c.oninput = () => { S.items[c.dataset.n].name = c.value; renderBoard() });
+  el.querySelectorAll('[data-x]').forEach(b=> b.onclick = () => { S.items.splice(b.dataset.x,1); renderItems(); renderBoard() });
+}
+$('#btnAddItem').onclick = () => { S.items.push({ name:'', text:'', on:true, custom:true }); renderItems(); $('#items').querySelector('.cus:last-child [data-n]').focus() };
+$('#fDate').oninput = e => { S.date = e.target.value; renderBoard() };
+$('#fTrade').oninput = e => { const v = e.target.value; ofProj(CFG.trades).some(t=>t.name===v) ? setTrade(v) : (S.trade = v, S.items = S.items.filter(i=>i.custom), renderItems(), renderBoard(), chips($('#cTrade'), ofProj(CFG.trades).map(t=>t.name), v, setTrade)) };
+$('#fLoc').oninput = e => { S.loc = e.target.value; renderBoard(); chips($('#cLoc'), ofProj(CFG.locations).map(t=>t.name), S.loc, v=>{S.loc=v;fillForm();renderBoard()}) };
+
+/* ---------- 白板繪製（預覽與合成共用，600 單位寬） ---------- */
+const BW = 600, LABW = 132, PADX = 14, FS = 26, LH = 34;
+function wrap(ctx, text, maxW){
+  const out = []; let line = '';
+  for (const ch of String(text)){
+    if (ch === '\n'){ out.push(line); line = ''; continue }
+    if (ctx.measureText(line + ch).width > maxW && line){ out.push(line); line = ch } else line += ch;
+  }
+  out.push(line); return out;
+}
+function layout(ctx){
+  ctx.font = `600 ${FS}px -apple-system,"PingFang TC","Noto Sans TC",sans-serif`;
+  const valW = BW - LABW - PADX*2, rows = [];
+  const add = (label, value) => { const lines = wrap(ctx, value || ' ', valW); rows.push({type:'text', label, lines, h: Math.max(56, lines.length*LH + 22)}) };
+  const d = S.date ? S.date.replaceAll('-','/') : '';
+  add('工程名稱', curProj().name); add('日　　期', d); add('工　　種', S.trade); add('位　　置', S.loc);
+  const on = S.items.filter(i=>i.on && (i.name || i.text));
+  on.forEach(i => add(i.name, i.text));
+  const legends = on.filter(i=>i.legendData).map(i=>img(i.legendData));
+  if (legends.length) rows.push({type:'legend', label:'圖　　例', imgs:legends, h:190});
+  if (S.signers.length){
+    const n = S.signers.length, cols = Math.min(n, n===4 ? 2 : 3), r = Math.ceil(n/cols);
+    rows.push({type:'sign', label:'查驗簽名', cols, h: r*96});
+  }
+  return { rows, h: rows.reduce((a,r)=>a+r.h, 0) };
+}
+function drawBoard(ctx){
+  const L = layout(ctx);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,BW,L.h);
+  ctx.strokeStyle = '#111'; ctx.fillStyle = '#111'; ctx.textBaseline = 'middle';
+  let y = 0;
+  for (const r of L.rows){
+    // 標籤欄
+    ctx.font = `700 ${FS-2}px -apple-system,"PingFang TC","Noto Sans TC",sans-serif`;
+    const lab = wrap(ctx, r.label, LABW - 16);
+    lab.forEach((t,k)=> ctx.fillText(t, 10, y + r.h/2 + (k - (lab.length-1)/2)*LH));
+    ctx.font = `600 ${FS}px -apple-system,"PingFang TC","Noto Sans TC",sans-serif`;
+    if (r.type === 'text'){
+      r.lines.forEach((t,k)=> ctx.fillText(t, LABW + PADX, y + r.h/2 + (k - (r.lines.length-1)/2)*LH));
+    } else if (r.type === 'legend'){
+      let x = LABW + 10;
+      for (const im of r.imgs){ if (!im.complete || !im.naturalWidth) continue;
+        const h = r.h - 20, w = Math.min(im.naturalWidth * h / im.naturalHeight, BW - x - 10);
+        ctx.drawImage(im, x, y + 10, w, h); x += w + 10; }
+    } else if (r.type === 'sign'){
+      const cw = (BW - LABW) / r.cols;
+      S.signers.forEach((s,k)=>{
+        const cx = LABW + (k % r.cols) * cw, cy = y + Math.floor(k / r.cols) * 96;
+        if (k % r.cols) { ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, cy+6); ctx.lineTo(cx, cy+90); ctx.stroke(); }
+        const im = s.img;
+        if (im && im.complete && im.naturalWidth){
+          const bw = cw - 16, bh = 58, sc = Math.min(bw/im.naturalWidth, bh/im.naturalHeight);
+          const w = im.naturalWidth*sc, h = im.naturalHeight*sc;
+          ctx.drawImage(im, cx + (cw - w)/2, cy + 4 + (bh - h)/2, w, h);
+        }
+        ctx.font = `500 17px -apple-system,"PingFang TC","Noto Sans TC",sans-serif`; ctx.textAlign = 'center';
+        ctx.fillText(s.name, cx + cw/2, cy + 80, cw - 8); ctx.textAlign = 'left';
+      });
+    }
+    y += r.h;
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(BW,y); ctx.stroke();
+  }
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(LABW,0); ctx.lineTo(LABW,L.h); ctx.stroke();
+  ctx.lineWidth = 5; ctx.strokeRect(2.5, 2.5, BW-5, L.h-5);
+  return L.h;
+}
+const boardCv = $('#board'), RS = 2;
+function renderBoard(){
+  if (!CFG) return;
+  const ctx = boardCv.getContext('2d'); const h = layout(ctx).h;
+  boardCv.width = BW*RS; boardCv.height = Math.ceil(h*RS);
+  ctx.setTransform(RS,0,0,RS,0,0); drawBoard(ctx);
+  placeBoard();
+}
+
+/* ---------- 相機與畫面 ---------- */
+const video = $('#video'), stage = $('#stage');
+let bg = null; // 目前背景：video 或 img
+async function startCam(){
+  try{
+    const st = await navigator.mediaDevices.getUserMedia({ audio:false,
+      video:{ facingMode:{ideal:'environment'}, width:{ideal:4032}, height:{ideal:3024} } });
+    video.srcObject = st; await video.play(); bg = video;
+    video.onloadedmetadata = fitStage; fitStage();
+  }catch(e){
+    $('#nocam').style.display = 'flex'; stage.style.display = 'none';
+    $('#nocamMsg').textContent = location.protocol !== 'https:' && location.hostname !== 'localhost'
+      ? '相機需要 HTTPS 網址才能開啟' : '無法開啟相機（' + (e.name||'錯誤') + '），請到設定允許相機權限';
+  }
+}
+$('#filePick').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const i = new Image(); i.className = 'bg';
+  i.onload = () => { stage.querySelector('img.bg')?.remove(); stage.prepend(i); bg = i; video.style.display='none';
+    stage.style.display=''; $('#nocam').style.display='none'; fitStage(); };
+  i.src = URL.createObjectURL(f);
+};
+const srcSize = () => bg === video ? [video.videoWidth, video.videoHeight] : bg ? [bg.naturalWidth, bg.naturalHeight] : [3, 4];
+function fitStage(){
+  const [vw, vh] = srcSize(); if (!vw) return;
+  const W = $('#wrap').clientWidth, H = $('#wrap').clientHeight, s = Math.min(W/vw, H/vh);
+  stage.style.width = vw*s + 'px'; stage.style.height = vh*s + 'px';
+  placeBoard();
+}
+addEventListener('resize', fitStage);
+video.addEventListener('resize', fitStage);   // 手機轉向時相機畫面尺寸會變
+const MINW = .15;
+/* 橫拿手機（直向鎖定時頁面不轉）：白板轉 ±90° 保持正立，照片輸出橫式。rot＝白板在螢幕上的旋轉角 */
+let rot = 0;
+const AR = () => boardCv.height / boardCv.width;
+// 白板在螢幕上占的範圍（px）：w＝白板本身寬，轉 90° 時寬高互換
+const foot = (w = S.box.w * stage.clientWidth) => rot ? [w * AR(), w] : [w, w * AR()];
+function clampBox(){
+  const sw = stage.clientWidth, sh = stage.clientHeight; if (!sw) return;
+  const b = S.box;
+  b.w = Math.max(MINW, Math.min(rot ? Math.min(sh / sw, 1 / AR()) : 1, b.w));
+  const [fw, fh] = foot(b.w * sw);
+  b.x = Math.max(0, Math.min(1 - fw / sw, b.x));
+  b.y = Math.max(0, Math.min(Math.max(0, 1 - fh / sh), b.y));
+}
+function placeBoard(){
+  const sw = stage.clientWidth, sh = stage.clientHeight; if (!sw || !boardCv.width) return;
+  clampBox();
+  const w = S.box.w * sw, [fw, fh] = foot(w), x = S.box.x*sw, y = S.box.y*sh;
+  boardCv.style.width = w + 'px'; boardCv.style.height = w * AR() + 'px';
+  boardCv.style.transform = `translate(${x}px,${y}px)` +
+    (rot === 90 ? ` translate(${fw}px,0) rotate(90deg)` : rot === -90 ? ` translate(0,${fh}px) rotate(-90deg)` : '');
+  handle.style.transform = `translate(${x + fw}px,${y + fh}px)`;
+}
+const boxKey = r => r ? 'box' + r : 'box';
+function setRot(r){
+  if (r === rot) return;
+  LS.set(boxKey(rot), S.box); rot = r;
+  S.box = LS.get(boxKey(r), r === 90 ? { x:.03, y:.03, w:.6 } : r === -90 ? { x:1, y:1, w:.6 } : { x:.04, y:.5, w:.62 });
+  placeBoard();
+}
+// 重力方向判斷手機直拿或橫拿；iOS 與 Android 正負號相反，直拿時用 y 的正負自動校正
+let gSign = /iP(hone|ad|od)/.test(navigator.userAgent) ? -1 : 1;
+function onMotion(e){
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  if (innerWidth > innerHeight) return setRot(0);          // 頁面已自己轉橫，不必再轉
+  const ax = Math.abs(a.x), ay = Math.abs(a.y);
+  if (ay > 8 && ax < 3) gSign = Math.sign(a.y);
+  if (ax > 6.5 && ax > ay) setRot(gSign * a.x > 0 ? 90 : -90);
+  else if (ay > 6.5 && ay > ax) setRot(0);
+}
+const DM = window.DeviceMotionEvent;
+if (DM?.requestPermission){                                // iPhone 要在點擊時詢問一次「動作與方向」權限
+  const ask = () => { removeEventListener('pointerup', ask, true);
+    DM.requestPermission().then(s => s === 'granted' && addEventListener('devicemotion', onMotion)).catch(()=>{}) };
+  addEventListener('pointerup', ask, true);
+} else addEventListener('devicemotion', onMotion);
+
+/* 拖曳移位、黃色把手縮放、雙指縮放（畫面任何地方都可） */
+const pts = new Map(), handle = $('#handle'); let g0 = null;
+function gestureStart(onBoard){
+  const p = [...pts.values()];
+  g0 = { box:{...S.box}, p0:p[0], onBoard: onBoard ?? g0?.onBoard, resize: g0?.resize && p.length === 1,
+         d0: p[1] ? Math.hypot(p[1].x-p[0].x, p[1].y-p[0].y) : 0,
+         c0: p[1] ? {x:(p[0].x+p[1].x)/2, y:(p[0].y+p[1].y)/2} : p[0] };
+}
+stage.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pts.size === 1){ g0 = { resize: e.target === handle }; gestureStart(e.target === boardCv) } else gestureStart();
+  boardCv.classList.add('active'); $('#hint').style.opacity = 0;
+});
+stage.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  const sw = stage.clientWidth, sh = stage.clientHeight, p = [...pts.values()], b = g0.box, r = stage.getBoundingClientRect();
+  if (p.length >= 2 && g0.d0){
+    const d = Math.hypot(p[1].x-p[0].x, p[1].y-p[0].y), c = {x:(p[0].x+p[1].x)/2, y:(p[0].y+p[1].y)/2};
+    const nw = Math.max(MINW, Math.min(1, b.w * d / g0.d0)), k = nw / b.w;
+    const cx0 = (g0.c0.x - r.left)/sw, cy0 = (g0.c0.y - r.top)/sh;     // 以兩指中心為縮放基準
+    S.box = { w:nw, x: cx0 - (cx0 - b.x)*k + (c.x - g0.c0.x)/sw, y: cy0 - (cy0 - b.y)*k + (c.y - g0.c0.y)/sh };
+  } else if (g0.resize){
+    const fw0 = foot(b.w * sw)[0];
+    S.box = { ...b, w: Math.max(MINW, b.w * (fw0 + p[0].x - g0.p0.x) / fw0) };   // 左上角固定
+  } else if (g0.onBoard){
+    S.box = { w:b.w, x: b.x + (p[0].x - g0.p0.x)/sw, y: b.y + (p[0].y - g0.p0.y)/sh };
+  } else return;
+  placeBoard();
+});
+const gestureEnd = e => { if (!pts.delete(e.pointerId)) return;
+  if (pts.size) gestureStart(); else { boardCv.classList.remove('active'); LS.set(boxKey(rot), S.box) } };
+stage.addEventListener('pointerup', gestureEnd); stage.addEventListener('pointercancel', gestureEnd);
+document.addEventListener('gesturestart', e => e.preventDefault());   // 擋 iPhone 整頁縮放
+
+/* ---------- 抽屜 ---------- */
+let openSheet = null;
+function sheet(id){
+  if (openSheet) openSheet.classList.remove('on');
+  openSheet = id ? $(id) : null;
+  if (openSheet) openSheet.classList.add('on');
+  $('#scrim').classList.toggle('on', !!openSheet);
+}
+$('#scrim').onclick = () => sheet(null);
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => sheet(null));
+$('#btnBoard').onclick = () => { fillForm(); renderItems(); sheet('#sheetBoard') };
+$('#btnSign').onclick = () => { renderSigners(); sheet('#sheetSign') };
+$('#btnSet').onclick = $('#btnProj').onclick = () => {
+  $('#fWho').value = LS.get('who',''); $('#fAcct').textContent = '這支手機（旭源營造工具箱，不需登入）';
+  $('#cfgTrades').value = CAMCFG.trades.join('\n'); $('#cfgLocs').value = CAMCFG.locations.join('\n');
+  $('#cfgInsp').value = CAMCFG.inspectors.map(i => [i.name, i.title].filter(Boolean).join(',')).join('\n');
+  $('#cfgItems').value = CAMCFG.items.map(i => [i.trade, i.name, i.value, i.unit].join(',')).join('\n');
+  $('#memNote').textContent = MEMBERS.length ? `目前 ${MEMBERS.length} 個構件（${CAMCFG.memSrc}）${CAMCFG.members.length ? '' : '；匯入 CSV 會改用你的清單'}` : '尚未匯入構件（可照樣拍，不連構件）';
+  sheet('#sheetSet') };
+async function saveCamCfg(patch){
+  const st = (await XY.kvGet('settings')) || {};
+  const { memSrc, ...base } = CAMCFG; st.camCfg = { ...base, ...patch }; await XY.kvSet('settings', st); await loadConfig();
+}
+const lines = v => v.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+$('#cfgSave').onclick = async () => {
+  await saveCamCfg({ trades: lines($('#cfgTrades').value), locations: lines($('#cfgLocs').value),
+    inspectors: lines($('#cfgInsp').value).map(l => { const [name, ...t] = l.split(/[,，]/); return { name: name.trim(), title: t.join(',').trim() } }).filter(i => i.name),
+    items: lines($('#cfgItems').value).map(l => { const [trade, name, value, unit] = l.split(/[,，]/).map(x => (x || '').trim()); return { trade, name, value: value || '', unit: unit || '' } }).filter(i => i.trade && i.name) });
+  toast('清單已儲存') };
+$('#memFmt').onclick = () => { $('#memHelp').hidden = !$('#memHelp').hidden };
+$('#memReset').onclick = async () => { await saveCamCfg({ members: [] }); $('#memNote').textContent = `目前 ${MEMBERS.length} 個構件（${CAMCFG.memSrc || '無'}）`; toast('已改回網站附的構件清單') };
+$('#memFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const txt = (await f.text()).replace(/^\ufeff/, ''), out = [];
+  for (const l of lines(txt)){
+    const c = l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(x => x.trim().replace(/^"|"$/g, ''));
+    if (!c[0] || /構件代號|member/i.test(c[0])) continue;
+    const rebar = {}; (c[6] || '').split(/[;；]/).forEach(p => { const [k, v] = p.split(/[=＝]/); if (k && v) rebar[k.trim()] = v.trim() });
+    out.push({ member_key: c[0], building: c[1] || '', floor: c[2] || '', mtype: c[3] || '', axis: c[4] || '', member_no: c[5] || '', rebar, active: true });
+  }
+  if (!out.length) return toast('讀不到構件，請確認 CSV 格式');
+  await saveCamCfg({ members: out }); $('#memNote').textContent = `目前 ${out.length} 個構件`; toast(`已匯入 ${out.length} 個構件`) };
+$('#fWho').oninput = e => LS.set('who', e.target.value.trim());
+$('#fProjSel').onchange = e => { S.proj = e.target.value; S.trade = S.loc = ''; setMode(''); loadSigners(); applyProject(); refreshLast() };
+$('#btnReload').onclick = async () => { await loadConfig(); toast('已重新讀取') };
+
+/* ---------- 查驗簽名（簽名記在手機：wb.sigs = {姓名:{png,time}}） ---------- */
+const sigLib = () => LS.get('sigs', {});
+const titleOf = n => (ofProj(CFG.inspectors).find(p=>p.name===n) || {}).title || '';
+function saveSigners(){ LS.set('signers.' + S.proj, S.signers.map(({img, ...r}) => r)) }
+function loadSigners(){ S.signers = LS.get('signers.' + S.proj, []).map(s => ({...s, img: img(s.png)})); updateSignCount() }
+function addSigner(name, png, time){
+  S.signers = S.signers.filter(s=>s.name!==name);
+  S.signers.push({ name, title: titleOf(name), png, time, img: img(png) });
+  saveSigners(); updateSignCount(); renderBoard(); renderSigners();
+}
+function renderSigners(){
+  $('#signers').innerHTML = S.signers.length ? S.signers.map((s,i)=>`<div class="signer"><img src="${s.png}" alt="${esc(s.name)} 的簽名">
+    <div><b>${i+1}. ${esc(s.name)}</b><small>${esc(s.title||'')}</small></div>
+    <button class="del" data-d="${i}" aria-label="從白板移除 ${esc(s.name)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')
+    : '<div class="empty" style="padding:12px 0">白板上還沒有簽名</div>';
+  $('#signers').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { S.signers.splice(b.dataset.d,1); saveSigners(); renderSigners(); updateSignCount(); renderBoard() });
+  const lib = sigLib(), onBoard = new Set(S.signers.map(s=>s.name));
+  const names = [...new Set([...ofProj(CFG.inspectors).map(p=>p.name), ...Object.keys(lib)])].filter(n=>!onBoard.has(n));
+  $('#cInsp').innerHTML = names.map(n=>`<div class="insp"><button class="chip${lib[n]?' on':''}" data-n="${esc(n)}">${esc(n)}
+      ${lib[n] ? `<img src="${lib[n].png}" alt=""><small>已存簽名</small>` : '<small>未簽，點此手寫</small>'}</button>
+      ${lib[n] ? `<button class="resign" data-r="${esc(n)}">重簽</button>` : '<span></span>'}</div>`).join('')
+    || '<p class="note">名單上的人都在白板上了。</p>';
+  $('#cInsp').querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+    const n = b.dataset.n, e = sigLib()[n];
+    if (e){ addSigner(n, e.png, nowStr()); toast(`${n} 已帶入簽名`) } else openPad(n) });
+  $('#cInsp').querySelectorAll('[data-r]').forEach(b => b.onclick = () => openPad(b.dataset.r));
+}
+function updateSignCount(){ const b = $('#signCount'); b.textContent = S.signers.length; b.hidden = !S.signers.length }
+$('#btnPad').onclick = () => openPad('');
+
+const padCv = $('#padCv'); let strokes = 0, last = null;
+function sizePad(){
+  const r = $('#padArea').getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const old = strokes ? (() => { const o = document.createElement('canvas'); o.width = padCv.width; o.height = padCv.height; o.getContext('2d').drawImage(padCv,0,0); return o })() : null;
+  padCv.width = r.width*dpr; padCv.height = r.height*dpr;
+  const c = padCv.getContext('2d'); if (old) c.drawImage(old, 0, 0);    // 轉向時保留筆跡
+  c.setTransform(dpr,0,0,dpr,0,0); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = '#0b1a4a';
+}
+function openPad(name){
+  $('#padName').value = name; sheet(null); $('#pad').classList.add('on');
+  strokes = 0; sizePad();
+  if (!name) setTimeout(()=>$('#padName').focus(), 50);
+}
+addEventListener('resize', () => { if ($('#pad').classList.contains('on')) setTimeout(sizePad, 200) });
+function padPos(e){ const r = padCv.getBoundingClientRect(); return { x:e.clientX - r.left, y:e.clientY - r.top } }
+padCv.addEventListener('pointerdown', e => { e.preventDefault(); document.activeElement?.blur(); padCv.setPointerCapture(e.pointerId); last = padPos(e); strokes++ });
+padCv.addEventListener('pointermove', e => {
+  if (!last) return; const c = padCv.getContext('2d'), p = padPos(e);
+  const v = Math.hypot(p.x-last.x, p.y-last.y);
+  c.lineWidth = Math.max(2.5, Math.min(6, 6.2 - v*0.12));       // 越快越細，像筆
+  c.beginPath(); c.moveTo(last.x, last.y);
+  const mx = (last.x+p.x)/2, my = (last.y+p.y)/2; c.quadraticCurveTo(last.x, last.y, mx, my); c.lineTo(p.x, p.y); c.stroke();
+  last = p;
+});
+['pointerup','pointercancel'].forEach(t => padCv.addEventListener(t, () => last = null));
+$('#padClear').onclick = () => { strokes = 0; padCv.getContext('2d').clearRect(0,0,padCv.width,padCv.height) };
+$('#padCancel').onclick = () => { $('#pad').classList.remove('on'); sheet('#sheetSign') };
+$('#padOk').onclick = () => {
+  const name = $('#padName').value.trim();
+  if (!name) { toast('請先填姓名'); $('#padName').focus(); return }
+  const png = strokes && trimPng(padCv); if (!png) { toast('還沒簽名'); return }
+  const time = nowStr(), lib = sigLib(); lib[name] = { png, time }; LS.set('sigs', lib);
+  $('#pad').classList.remove('on'); addSigner(name, png, time); sheet('#sheetSign');
+  toast(`${name} 已簽名並記住`);
+};
+function trimPng(cv){ // 裁掉空白，存透明底 PNG
+  const c = cv.getContext('2d'), { width:w, height:h } = cv, d = c.getImageData(0,0,w,h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y*w+x)*4+3] > 10){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y }
+  if (x1 < 0) return null;
+  const m = 12; x0 = Math.max(0,x0-m); y0 = Math.max(0,y0-m); x1 = Math.min(w-1,x1+m); y1 = Math.min(h-1,y1+m);
+  const sw = x1-x0+1, sh = y1-y0+1, k = Math.min(1, 600/sw);
+  const o = document.createElement('canvas'); o.width = Math.round(sw*k); o.height = Math.round(sh*k);
+  o.getContext('2d').drawImage(cv, x0, y0, sw, sh, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
+}
+
+/* ---------- 拍照：合成 → 立刻跳存檔選單 → 背景上傳（失敗留在手機待傳） ---------- */
+let shooting = false;
+$('#btnShoot').onclick = () => {
+  if (!bg) { toast('相機尚未就緒'); return }
+  if (shooting) return; shooting = true; setTimeout(() => shooting = false, 800);
+  const [vw, vh] = srcSize(), k = Math.min(1, 2400 / Math.max(vw, vh));
+  const W = Math.round(vw*k), H = Math.round(vh*k);
+  // 原圖（不含白板）：轉正後的相機畫面
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  out.getContext('2d').drawImage(bg, 0, 0, W, H);
+  let fin = out;
+  if (rot){                                           // 橫拿：整張轉正成橫式照片
+    fin = document.createElement('canvas'); fin.width = H; fin.height = W;
+    const r = fin.getContext('2d');
+    if (rot === 90) { r.translate(0, W); r.rotate(-Math.PI/2) } else { r.translate(H, 0); r.rotate(Math.PI/2) }
+    r.drawImage(out, 0, 0);
+  }
+  // 白板圖層：依畫面比例放到原尺寸，重新以高解析繪製；位置換算到轉正後的照片座標
+  const bw = S.box.w * W, bh = bw * AR(), X = S.box.x * W, Y = S.box.y * H;
+  const [bx, by] = rot === 90 ? [Y, W - X - bh] : rot === -90 ? [H - Y - bw, X] : [X, Y];
+  const bc = document.createElement('canvas'); bc.width = Math.round(bw); bc.height = Math.round(bh);
+  const bctx = bc.getContext('2d'); bctx.scale(bc.width / BW, bc.width / BW); drawBoard(bctx);
+  const d = new Date(), status = S.status, no = status === '改善後' ? S.pairNo : nextNo();
+  const rec = { t:d.getTime(), rot, proj:S.proj, no, status, pair: status === '改善後' ? S.pair : null, trade:S.trade, loc:S.loc,
+    W:fin.width, H:fin.height, board:{ x:bx, y:by, w:bc.width, h:bc.height },
+    wm:{ on:!!status, no, trade:S.trade, status, date:wmDate(d), x:null, y:null }, ann:[] };
+  const cv = exportCanvas(rec, fin, bc), photo = cv.toDataURL('image/jpeg', .85);   // 同步產生，才能在同一次點擊內跳分享選單
+  const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  rec.thumb = thumbOf(cv); cv.width = 0;
+  const body = { action:'save',
+    record:{ project:S.proj, date:S.date.replaceAll('-','/'), trade:S.trade, location:S.loc,
+             items: S.items.filter(i=>i.on && (i.name || i.text)).map(i=>`${i.name} ${i.text}`.trim()).join('；'),
+             photographer: LS.get('who',''), note: status ? `${status} #${no}` : '' },
+    photo, signatures: S.signers.map((s,i)=>({ order:i+1, name:s.name, title:s.title||'', time:s.time, png:s.png })),
+    xy:{ id: XY.uuid(), member: S.member?.id || null, memberKey: S.member?.member_key || '', result: S.result, status, no, t: d.getTime(),
+         items: S.items.filter(i=>i.on && (i.name || i.text)).map(i=>({ name:i.name, text:i.text })) } };
+  const toBlob = (c, type, q) => new Promise(ok => c.toBlob(ok, type, q));
+  (async () => {                                       // 原圖＋白板圖層存手機（Blob，清單不會整批載入），之後可再編輯
+    const [raw, png] = await Promise.all([toBlob(fin, 'image/jpeg', .92), toBlob(bc, 'image/png')]);
+    if (raw && png){ rec.raw = raw; rec.board.png = png;
+      try { body.localId = await tx('photos', 'readwrite', s => s.add(rec)) } catch(e) { toast('手機空間不足，照片未存入「照片」') } }
+    if (body.localId) body.hold = true;               // 等編輯完（儲存／略過）才上傳
+    else toast('手機記憶體不足，照片未存入「照片」（相簿與上傳不受影響）');
+    fin.width = out.width = bc.width = 0;              // 釋放大畫布記憶體
+    await enqueue(body); refreshLast();
+    if (body.localId) openEditor(body.localId, true); // 拍完直接標註、加文字
+    else shareJpeg(photo, fileName(rec.proj, rec.trade, d));
+  })();
+  if (status === '改善後'){ setMode(''); toast(`已拍改善後 #${no}，可到「照片 › 改善對照」查看`) }
+};
+function fileName(proj, trade, d){
+  return `${proj}_${trade||'未分類'}_${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}.jpg`.replace(/[\\/:*?"<>|／]/g,'-') }
+function shareJpeg(dataUrl, name){
+  const bin = atob(dataUrl.split(',')[1]), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const file = new File([u8], name, { type:'image/jpeg' });
+  if (navigator.canShare?.({ files:[file] })) navigator.share({ files:[file] }).catch(()=>{});
+}
+
+/* 手機資料庫（IndexedDB，關掉 App 也不會掉）：q＝待上傳，photos＝原圖＋圖層 */
+const dbp = new Promise((ok, no) => { const r = indexedDB.open('wb', 2);
+  r.onupgradeneeded = () => { const d = r.result;
+    d.objectStoreNames.contains('q') || d.createObjectStore('q', { autoIncrement:true });
+    d.objectStoreNames.contains('photos') || d.createObjectStore('photos', { autoIncrement:true }) };
+  r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result) };   // 新版要升級時讓出連線
+  r.onblocked = () => toast('請關閉其他開著白板相機的分頁');
+  r.onerror = () => no(r.error) });
+const tx = async (store, mode, fn) => { const db = await dbp; return new Promise((ok, no) => {
+  const t = db.transaction(store, mode), req = fn(t.objectStore(store)); t.oncomplete = () => ok(req?.result); t.onerror = () => no(t.error) }) };
+// 跨 q、photos 的單一交易：fn(q, photos, done) 內用 done(值) 回傳結果
+const tx2 = async fn => { const db = await dbp; return new Promise((ok, no) => {
+  const t = db.transaction(['q', 'photos'], 'readwrite'); let v; fn(t.objectStore('q'), t.objectStore('photos'), x => v = x);
+  t.oncomplete = () => ok(v); t.onerror = () => no(t.error) }) };
+async function enqueue(body){ await tx('q', 'readwrite', s => s.add(body)); flush() }
+let flushing = false, flushAgain = false;
+const dataBlob = async u => (await fetch(u)).blob();
+async function transfer(body){                       // 一筆白板照片 → 工具箱「白板查驗紀錄」；不合格自動建立缺失追蹤
+  const wbs = (await XY.kvGet('wbs')) || [];
+  if (body.action === 'update'){                     // 編輯後：換照片，留下更正紀錄
+    const r = wbs.find(x => x.id === body.id);
+    if (r){ r.photo = body.photo; if (body.trade != null) r.trade = body.trade; r.note = body.note || '';
+      r.events = [...(r.events || []), { at: new Date().toISOString(), reason: '照片編輯' }]; await XY.kvSet('wbs', wbs) }
+    return body.id;
+  }
+  const r = body.record, x = body.xy || { id: XY.uuid(), t: Date.now(), items: [] };
+  if (!body.xy) body.xy = x;
+  if (wbs.some(w => w.id === x.id)) return x.id;    // 中斷重跑不重複
+  const n = wbs.reduce((m, w) => Math.max(m, +(String(w.no || '').replace(/\D/g, '')) || 0), 0) + 1;
+  const rec = { id: x.id, no: 'WB' + String(n).padStart(4, '0'), date: (r.date || '').replaceAll('/', '-'), trade: r.trade || '', location: r.location || '',
+    result: x.result || '', member: x.memberKey || '', status: x.status || '', boardNo: x.no || '', note: r.note || '', items: x.items || [],
+    photographer: r.photographer || '', photo: body.photo, signatures: body.signatures || [], t: x.t, events: [] };
+  wbs.unshift(rec); await XY.kvSet('wbs', wbs);
+  if (r.location){ const rl = LS.get('recentLocs', []).filter(v => v !== r.location); rl.unshift(r.location); LS.set('recentLocs', rl.slice(0, 8)) }
+  if (x.result === '不合格'){                         // 查驗一條龍：不合格自動建立缺失追蹤
+    const defs = (await XY.kvGet('defects')) || [];
+    defs.push({ id: XY.uuid(), no: 'D' + String(defs.length + 1).padStart(3, '0'), date: rec.date || today(), source: '白板相機查驗 ' + rec.no,
+      location: rec.location, desc: `${rec.trade}查驗不合格${rec.member ? '（' + rec.member + '）' : ''}：${rec.items.map(i => `${i.name} ${i.text}`).join('；')}`,
+      owner: '', due: '', status: '待改善', before: [body.photo], after: [], fix: '', recheck: '', wbId: rec.id });
+    await XY.kvSet('defects', defs);
+    toast('判定不合格，已自動建立缺失追蹤');
+  }
+  return x.id;
+}
+async function flush(){
+  if (flushing) { flushAgain = true; return } flushing = true;
+  try{
+    const skip = new Set();                           // 這一輪轉存失敗的先跳過，不卡住後面的照片
+    for (;;){                                         // 每輪重讀佇列：途中新拍的也會接著轉
+      let key, body;
+      for (const k of await tx('q', 'readonly', s => s.getAllKeys())){
+        if (skip.has(k)) continue;
+        const v = await tx('q', 'readonly', s => s.get(k));
+        if (v && !v.hold){ key = k; body = v; break }   // 編輯中的先不轉
+      }
+      if (body === undefined) break;
+      let id;
+      try{ id = await transfer(body) }catch(e){ skip.add(key); toast('有一張照片存入紀錄失敗，稍後重試：' + e.message); continue }
+      // 同一交易內：記雲端編號；途中若被編輯過（rev 變了），改成「更新」留在佇列，否則刪除
+      await tx2((q, ph) => {
+        if (body.action === 'save' && body.localId) ph.get(body.localId).onsuccess = e => { const p = e.target.result; if (p){ p.cloud = id; ph.put(p, body.localId) } };
+        q.get(key).onsuccess = e => { const cur = e.target.result;
+          if (cur && (cur.rev || 0) !== (body.rev || 0)){ q.put({ action:'update', id, site: body.site || body.record?.project, photo:cur.photo, trade:cur.trade ?? cur.record?.trade, note:cur.note ?? cur.record?.note, localId:cur.localId, rev:cur.rev }, key) }
+          else q.delete(key) } });
+    }
+  }catch(e){ toast('照片暫存失敗（手機空間可能不足）：' + e.message) }
+  finally{ flushing = false; showQueue(); if (flushAgain){ flushAgain = false; flush() } }
+}
+async function showQueue(){
+  const local = await tx('q', 'readonly', s => s.count()).catch(() => 0), n = local + await XY.pendingCount().catch(() => 0), q = $('#queue');
+  q.hidden = !n && navigator.onLine; q.classList.toggle('off', !navigator.onLine);
+  q.hidden = !n; q.textContent = n ? `還有 ${n} 張照片待存入紀錄` : '';
+}
+XY.onQueue(showQueue);
+$('#queue').onclick = () => { flush(); XY.flush() };
+addEventListener('online', flush); addEventListener('offline', showQueue); setInterval(flush, 60000);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && flush());
+
+/* ---------- 照片圖層：原圖＋白板＋標註＋浮水印（座標皆為照片像素） ---------- */
+const FONT = '-apple-system,"PingFang TC","Noto Sans TC",sans-serif', WM_HEAD = '#dd7a2c';
+const WD = '日一二三四五六';
+const wmDate = d => `${d.getFullYear()}/${pad2(d.getMonth()+1)}/${pad2(d.getDate())}(${WD[d.getDay()]}) ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const nextNo = () => { const k = 'no.' + S.proj, n = LS.get(k, 0) + 1; LS.set(k, n); return String(n) };
+const unit = rec => Math.min(rec.W, rec.H) / 100;
+function rr(c, x, y, w, h, r){ c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h) }
+function wmBox(c, rec){
+  const wm = rec.wm, u = unit(rec);
+  c.font = `500 ${3.2*u}px ${FONT}`;
+  const tw = Math.max(...[wm.trade, wm.status, wm.date].map(t => c.measureText(t || '—').width));
+  const w = Math.max(46*u, 17*u + tw), h = 6.4*u + 1.4*u + 15*u + 4.4*u;
+  const x = wm.x ?? 3*u, y = wm.y ?? rec.H - h - 3*u;
+  return { x: Math.max(0, Math.min(rec.W - w, x)), y: Math.max(0, Math.min(rec.H - h, y)), w, h };
+}
+function drawWm(c, rec){   // 樣式對齊參考圖：橘色標題列＝編號，深灰底三行，右下 App 名
+  const wm = rec.wm, u = unit(rec), b = wmBox(c, rec), { x, y, w, h } = b, r = 1.2*u;
+  c.save(); c.textBaseline = 'middle'; c.textAlign = 'left';
+  c.fillStyle = 'rgba(50,50,48,.84)'; rr(c, x, y, w, h, r); c.fill();
+  c.fillStyle = WM_HEAD; rr(c, x, y, w, 6.4*u, [r, r, 0, 0]); c.fill();
+  c.fillStyle = '#fff'; c.font = `700 ${3.4*u}px ${FONT}`; c.fillText(wm.no || '', x + 3*u, y + 3.3*u);
+  [['工種', wm.trade], ['狀態', wm.status], ['日期', wm.date]].forEach(([k, v], i) => {
+    const yy = y + 7.8*u + i*5*u + 2.5*u;
+    c.font = `700 ${3.2*u}px ${FONT}`; c.fillStyle = '#f5a957'; c.fillText(k, x + 3*u, yy);
+    c.font = `500 ${3.2*u}px ${FONT}`; c.fillStyle = '#fff'; c.fillText(v || '—', x + 14*u, yy);
+  });
+  c.font = `500 ${2.4*u}px ${FONT}`; c.fillStyle = 'rgba(255,255,255,.72)'; c.textAlign = 'right';
+  c.fillText('白板相機', x + w - 3*u, y + h - 2.4*u);
+  c.restore(); return b;
+}
+function label(c, a, cx, cy, fs){   // 白底色字的文字標籤（白色字改深底）
+  c.font = `600 ${fs}px ${FONT}`;
+  const w = c.measureText(a.text).width + fs*.8, h = fs*1.5;
+  c.fillStyle = a.c === '#ffffff' ? 'rgba(20,20,20,.9)' : 'rgba(255,255,255,.95)';
+  rr(c, cx - w/2, cy - h/2, w, h, fs*.3); c.fill();
+  c.fillStyle = a.c; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(a.text, cx, cy + fs*.04);
+  a._bb = { x: cx - w/2, y: cy - h/2, w, h };
+}
+function drawAnn(c, a, u){
+  c.save(); c.strokeStyle = a.c; c.lineWidth = .55*u; c.lineCap = c.lineJoin = 'round';
+  const [ax, ay] = a.a || [], [bx, by] = a.b || [];
+  if (a.k === 'pen'){ c.beginPath(); a.pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke() }
+  else if (a.k === 'arrow' || a.k === 'dim'){
+    const t = Math.atan2(by - ay, bx - ax);
+    c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by);
+    if (a.k === 'arrow') [t + 2.6, t - 2.6].forEach(q => { c.moveTo(bx, by); c.lineTo(bx + 4*u*Math.cos(q), by + 4*u*Math.sin(q)) });
+    else { const p = t + Math.PI/2, L = 2*u;
+      [[ax, ay], [bx, by]].forEach(([x, y]) => { c.moveTo(x - L*Math.cos(p), y - L*Math.sin(p)); c.lineTo(x + L*Math.cos(p), y + L*Math.sin(p)) }) }
+    c.stroke();
+    if (a.k === 'dim'){ a._bb = null; if (a.text) label(c, a, (ax + bx)/2, (ay + by)/2, 4.2*u) }
+  }
+  else if (a.k === 'circle'){ c.beginPath(); c.ellipse((ax + bx)/2, (ay + by)/2, Math.abs(bx - ax)/2, Math.abs(by - ay)/2, 0, 0, Math.PI*2); c.stroke() }
+  else if (a.k === 'rect') c.strokeRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay));
+  else if (a.k === 'text') label(c, a, a.x, a.y, 6*u);
+  c.restore();
+}
+function renderPhoto(c, rec, raw, brd){
+  c.drawImage(raw, 0, 0, rec.W, rec.H);
+  if (rec.board && brd) c.drawImage(brd, rec.board.x, rec.board.y, rec.board.w, rec.board.h);
+  const u = unit(rec); rec.ann.forEach(a => drawAnn(c, a, u));
+  rec._wm = rec.wm.on ? drawWm(c, rec) : null;
+}
+function exportCanvas(rec, raw, brd){ const cv = document.createElement('canvas'); cv.width = rec.W; cv.height = rec.H; renderPhoto(cv.getContext('2d'), rec, raw, brd); return cv }
+function thumbOf(cv){ const k = 360 / Math.max(cv.width, cv.height), t = document.createElement('canvas');
+  t.width = Math.round(cv.width*k); t.height = Math.round(cv.height*k); t.getContext('2d').drawImage(cv, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', .75) }
+async function updPhoto(id, fn){ const p = await tx('photos', 'readonly', s => s.get(id)); if (!p) return; fn(p); await tx('photos', 'readwrite', s => s.put(p, id)) }
+async function allPhotos(){ const [ks, vs] = await Promise.all([tx('photos', 'readonly', s => s.getAllKeys()), tx('photos', 'readonly', s => s.getAll())]);
+  return vs.map((v, i) => (v.id = ks[i], v)).filter(v => v.proj === S.proj).reverse() }
+async function refreshLast(){ const p = (await allPhotos())[0], el = $('#lastThumb');   // 只看目前工程
+  el.classList.toggle('has', !!p?.thumb); el.style.backgroundImage = p?.thumb ? `url(${p.thumb})` : '' }
+
+/* ---------- 照片清單（全部／改善對照） ---------- */
+let galMode = 'all', galPick = false;
+async function openPhotos(pick){ galPick = !!pick; if (pick) galMode = 'pair'; await renderPhotos(); sheet('#sheetPhotos') }
+const tagOf = p => p.status ? `<span class="tag ${p.status === '改善前' ? 'b' : 'a'}">${esc(p.status)} #${esc(p.no)}</span>` : `<span class="tag">#${esc(p.no)}</span>`;
+const tile = p => `<button class="ph" data-id="${p.id}" aria-label="編輯 ${esc(p.status)} #${esc(p.no)}"><img src="${p.thumb}" alt="">${tagOf(p)}${p.cloud ? '<i class="up">已存紀錄</i>' : ''}</button>`;
+async function renderPhotos(){
+  const list = await allPhotos();
+  $('#phTitle').textContent = galPick ? '選一張改善前照片' : '照片';
+  $('#phTabs').querySelectorAll('[data-g]').forEach(b => b.classList.toggle('on', b.dataset.g === galMode));
+  const el = $('#phList');
+  if (galMode === 'all'){
+    el.innerHTML = list.length ? `<div class="grid">${list.map(tile).join('')}</div>`
+      : '<div class="empty">還沒有照片。拍完的照片會存在這支手機，之後可再編輯標註。</div>';
+  } else {
+    const befores = list.filter(p => p.status === '改善前');
+    el.innerHTML = befores.map(b => { const a = list.find(p => p.status === '改善後' && p.pair === b.id);
+      return `<div class="pr"><div class="pr-h">#${esc(b.no)}<small>${esc([b.trade, b.loc].filter(Boolean).join('／'))}</small></div><div class="pr-g">${tile(b)}${a ? tile(a)
+        : `<button class="pr-add" data-pick="${b.id}"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>拍改善後</button>`}</div></div>` }).join('')
+      || '<div class="empty">還沒有改善前照片。快門上方選「改善前」再拍，之後回來這裡按「拍改善後」。</div>';
+  }
+  const hasAfter = b => list.some(p => p.status === '改善後' && p.pair === b.id);
+  const pick = p => p.status !== '改善前' ? toast('請選一張「改善前」照片')
+    : hasAfter(p) ? toast(`#${p.no} 已有改善後；要重拍請先刪掉那張改善後`) : pickBefore(p);
+  el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+    const p = list.find(x => x.id === +b.dataset.id);
+    galPick ? pick(p) : openEditor(p.id) });
+  el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => pick(list.find(x => x.id === +b.dataset.pick)));
+}
+$('#phTabs').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { galMode = b.dataset.g; renderPhotos() });
+$('#btnPhotos').onclick = () => openPhotos(false);
+
+/* ---------- 改善前／改善後 ---------- */
+const ghost = Object.assign(document.createElement('img'), { id:'ghost', alt:'' });   // 改善前疊圖，選了才有圖
+$('#video').after(ghost);
+function renderModes(){
+  $('#modes').querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-checked', b.dataset.m === S.status));
+  const t = $('#pairTag'); t.hidden = S.status !== '改善後';
+  if (!t.hidden) $('#hint').style.opacity = 0;
+  t.textContent = ghost.style.display === 'block' ? `對照改善前 #${S.pairNo}（點此隱藏）` : `改善後 #${S.pairNo}（點此顯示改善前）`;
+}
+function setMode(m){
+  if (m === '改善後') return openPhotos(true);    // 先挑一張改善前
+  S.status = m; S.pair = null; S.pairNo = '';
+  ghost.style.display = 'none'; if (ghost.src) URL.revokeObjectURL(ghost.src); ghost.removeAttribute('src');
+  renderModes();
+}
+function pickBefore(p){
+  S.status = '改善後'; S.pair = p.id; S.pairNo = p.no;
+  if (p.trade && p.trade !== S.trade) setTrade(p.trade);
+  if (p.loc) S.loc = p.loc;
+  fillForm(); renderBoard();
+  if (ghost.src) URL.revokeObjectURL(ghost.src);
+  ghostSrc(p).then(u => { if (S.pair !== p.id) return URL.revokeObjectURL(u); ghost.src = u; ghost.style.display = 'block'; renderModes() });
+  sheet(null); renderModes(); toast(`對準改善前 #${p.no} 的角度再拍`);
+}
+// 改善前若是橫拿拍的（已轉正成橫式），轉回相機畫面的方向才對得上
+async function ghostSrc(p){
+  const [vw, vh] = srcSize();
+  if ((p.W > p.H) === (vw > vh)) return URL.createObjectURL(p.raw);
+  const im = new Image(), u0 = URL.createObjectURL(p.raw); await loadImg(im, u0); URL.revokeObjectURL(u0);
+  const k = Math.min(1, 1200 / Math.max(p.W, p.H)), w = Math.round(p.W*k), h = Math.round(p.H*k);
+  const c = document.createElement('canvas'); c.width = h; c.height = w;
+  const x = c.getContext('2d');
+  if ((p.rot ?? 90) === -90) { x.translate(0, w); x.rotate(-Math.PI/2) } else { x.translate(h, 0); x.rotate(Math.PI/2) }
+  x.drawImage(im, 0, 0, w, h);
+  const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .8)); c.width = 0;
+  return URL.createObjectURL(b);
+}
+$('#modes').querySelectorAll('[data-m]').forEach(b => b.onclick = () => setMode(b.dataset.m));
+$('#pairTag').onclick = e => { e.stopPropagation(); ghost.style.display = ghost.style.display === 'block' ? 'none' : 'block'; renderModes() };
+$('#pairTag').addEventListener('pointerdown', e => e.stopPropagation());
+
+/* ---------- 照片編輯 ---------- */
+const COLORS = [['#e53935','紅'],['#fdd835','黃'],['#1e6ff0','藍'],['#2fb24c','綠'],['#ffffff','白'],['#111111','黑']];
+const edCv = $('#edCv'); let ED = null, edTool = 'pen', edColor = COLORS[0][0];
+$('#edColors').insertAdjacentHTML('afterbegin', COLORS.map(([c, n]) => `<button class="sw" data-c="${c}" style="background:${c}" aria-label="${n}色"></button>`).join(''));
+function edUi(){
+  $('#edTools').querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === edTool));
+  $('#edColors').querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === edColor));
+  $('#edUndo').disabled = !ED?.undo.length;
+}
+$('#edTools').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { edTool = b.dataset.t; edUi() });
+$('#edColors').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { edColor = b.dataset.c; if (edTool === 'erase') edTool = 'pen'; edUi() });
+const loadImg = (im, src) => new Promise(ok => { im.onload = im.onerror = ok; im.src = src });
+async function openEditor(id, fresh){
+  const rec = await tx('photos', 'readonly', s => s.get(id)); if (!rec) return;
+  const raw = new Image(), brd = rec.board ? new Image() : null, png = rec.board?.png;
+  await Promise.all([loadImg(raw, URL.createObjectURL(rec.raw)), brd && loadImg(brd, png instanceof Blob ? URL.createObjectURL(png) : png)]);
+  // 成對照片：編號與狀態是配對依據，鎖住不給改
+  const paired = rec.status === '改善後' || (rec.status === '改善前' && (await allPhotos()).some(p => p.pair === id));
+  ED = { id, rec, raw, brd, undo:[], g:null, paired, fresh:!!fresh };
+  sheet(null); $('#ed').classList.add('on'); edUi(); edFit();
+}
+function edFit(){
+  if (!ED) return;
+  const wr = $('#edWrap'), { W, H } = ED.rec, s = Math.min(wr.clientWidth / W, wr.clientHeight / H), dpr = devicePixelRatio || 1;
+  if (!(s > 0) || ED.g) return;                       // 鍵盤彈出瞬間高度可能為 0；畫到一半不重排
+  ED.s = s; edCv.style.width = W*s + 'px'; edCv.style.height = H*s + 'px';
+  edCv.width = Math.round(W*s*dpr); edCv.height = Math.round(H*s*dpr); edDraw();
+}
+addEventListener('resize', edFit);
+function edDraw(){
+  const c = edCv.getContext('2d'), rec = ED.rec, k = edCv.width / rec.W; c.setTransform(k, 0, 0, k, 0, 0); renderPhoto(c, rec, ED.raw, ED.brd);
+  const g = ED.g, b = g?.lift && (g.k === 'wm' ? rec._wm : rec.board);   // 拖動中：橘色虛線框
+  if (b){ const u = unit(rec); c.save(); c.setLineDash([2*u, 1.2*u]); c.strokeStyle = '#f08a3c'; c.lineWidth = .5*u;
+    c.strokeRect(b.x - u, b.y - u, b.w + 2*u, b.h + 2*u); c.restore() }
+}
+const snap = () => JSON.stringify({ ann:ED.rec.ann, wm:ED.rec.wm, status:ED.rec.status, board: ED.rec.board && { x:ED.rec.board.x, y:ED.rec.board.y } }, (k, v) => k === '_bb' ? undefined : v);
+function pushUndo(s){ ED.undo.push(s || snap()); edUi() }
+function applySnap(s){ const o = JSON.parse(s);
+  Object.assign(ED.rec, { ann:o.ann, wm:o.wm, status:o.status }); if (o.board) Object.assign(ED.rec.board, o.board); edDraw(); edUi() }
+$('#edUndo').onclick = () => { const s = ED?.undo.pop(); if (s) applySnap(s) };
+const edPt = e => { const r = edCv.getBoundingClientRect(); return [(e.clientX - r.left) / ED.s, (e.clientY - r.top) / ED.s] };
+const inBox = (p, b) => !!b && p[0] >= b.x && p[0] <= b.x + b.w && p[1] >= b.y && p[1] <= b.y + b.h;
+function segD(p, a, b){ const dx = b[0] - a[0], dy = b[1] - a[1], L = dx*dx + dy*dy;
+  const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0])*dx + (p[1] - a[1])*dy) / L)) : 0; return Math.hypot(p[0] - a[0] - t*dx, p[1] - a[1] - t*dy) }
+function near(a, p, tol){
+  if (inBox(p, a._bb)) return true;
+  if (a.k === 'text') return false;
+  if (a.k === 'pen') return a.pts.some((q, i) => segD(p, a.pts[i ? i - 1 : 0], q) < tol);
+  if (a.k === 'arrow' || a.k === 'dim') return segD(p, a.a, a.b) < tol;
+  const x0 = Math.min(a.a[0], a.b[0]), x1 = Math.max(a.a[0], a.b[0]), y0 = Math.min(a.a[1], a.b[1]), y1 = Math.max(a.a[1], a.b[1]);
+  if (a.k === 'rect'){ const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; return q.some((v, i) => segD(p, v, q[(i + 1) % 4]) < tol) }
+  if (a.k === 'circle'){ const rx = (x1 - x0)/2 || 1, ry = (y1 - y0)/2 || 1;
+    return Math.abs(Math.hypot((p[0] - x0 - rx)/rx, (p[1] - y0 - ry)/ry) - 1) * Math.min(rx, ry) < tol }
+  return false;
+}
+const nearIdx = p => { const r = ED.rec; for (let i = r.ann.length - 1; i >= 0; i--) if (near(r.ann[i], p, 3*unit(r))) return i; return -1 };   // 舊 iOS 沒有 findLastIndex
+function eraseAt(p){ const i = nearIdx(p); if (i >= 0){ ED.rec.ann.splice(i, 1); edDraw() } }
+edCv.addEventListener('pointerdown', e => {
+  if (!ED || ED.g) return; e.preventDefault(); try { edCv.setPointerCapture(e.pointerId) } catch {}
+  const p = edPt(e), rec = ED.rec, g = ED.g = { id:e.pointerId, p0:p, before:snap(), moved:false };
+  if (edTool === 'erase' && nearIdx(p) >= 0){ g.k = 'erase'; eraseAt(p); return }
+  const hit = edTool !== 'erase' && [...rec.ann].reverse().find(a => inBox(p, a._bb));
+  if (hit){ g.k = hit.k === 'text' ? 'move' : 'tapedit'; g.obj = hit; g.o = [hit.x, hit.y]; return }
+  // 浮水印、白板：按住 0.35 秒才拖動（直接滑動照樣畫標註）
+  const tgt = inBox(p, rec._wm) ? 'wm' : inBox(p, rec.board) ? 'board' : '';
+  if (tgt){ const b = tgt === 'wm' ? rec._wm : rec.board; g.k = 'hold'; g.tgt = tgt; g.o = [b.x, b.y];
+    g.timer = setTimeout(() => { if (ED?.g === g && g.k === 'hold'){ g.k = tgt; g.lift = true; navigator.vibrate?.(15); edDraw() } }, 350); return }
+  startDraw(g, p);
+});
+function startDraw(g, p){
+  if (edTool === 'erase'){ g.k = 'erase'; eraseAt(p); return }
+  if (edTool === 'text'){ g.k = 'tap'; return }
+  g.k = 'draw'; g.obj = edTool === 'pen' ? { k:'pen', c:edColor, pts:[p] } : { k:edTool, c:edColor, a:p, b:p };
+  ED.rec.ann.push(g.obj); edDraw();
+}
+edCv.addEventListener('pointermove', e => {
+  const g = ED?.g; if (!g || g.id !== e.pointerId) return;
+  const p = edPt(e), rec = ED.rec, dx = p[0] - g.p0[0], dy = p[1] - g.p0[1];
+  if (Math.hypot(dx, dy) * ED.s > 6) g.moved = true;
+  if (g.k === 'hold'){ if (!g.moved) return; clearTimeout(g.timer); startDraw(g, g.p0) }
+  if (g.k === 'erase') return eraseAt(p);
+  if (g.k === 'move'){ g.obj.x = g.o[0] + dx; g.obj.y = g.o[1] + dy }
+  else if (g.k === 'wm'){ rec.wm.x = g.o[0] + dx; rec.wm.y = g.o[1] + dy }
+  else if (g.k === 'board'){ const b = rec.board; b.x = Math.max(0, Math.min(rec.W - b.w, g.o[0] + dx)); b.y = Math.max(0, Math.min(rec.H - b.h, g.o[1] + dy)) }
+  else if (g.k === 'draw'){ const o = g.obj;
+    if (o.k === 'pen'){ const l = o.pts[o.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .25*unit(rec)) o.pts.push(p) } else o.b = p }
+  else return;
+  edDraw();
+});
+function edEnd(e){
+  const g = ED?.g; if (!g || g.id !== e.pointerId) return; ED.g = null; clearTimeout(g.timer);
+  const rec = ED.rec, u = unit(rec);
+  if (g.lift) edDraw();
+  if (g.k === 'hold'){ if (g.tgt === 'wm') openWm(); else if (edTool === 'text') g.k = 'tap'; else return }   // 點一下浮水印＝開設定
+  if (g.k === 'draw'){
+    const o = g.obj, tiny = o.k === 'pen' ? o.pts.length < 2 : Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) < 2*u;
+    if (tiny){ rec.ann.pop(); edDraw(); return }
+    pushUndo(g.before);
+    if (o.k === 'dim') askText('尺寸', '', '例：15cm、@20', t => { o.text = t; edDraw() });
+  } else if (g.k === 'tap'){
+    askText('文字', '', '輸入要標示的文字', t => { if (!t) return; pushUndo(); rec.ann.push({ k:'text', c:edColor, x:g.p0[0], y:g.p0[1], text:t }); edDraw() });
+  } else if (g.k === 'erase'){ if (snap() !== g.before) pushUndo(g.before) }
+  else if (g.k === 'tapedit' || (g.k === 'move' && !g.moved)){ const a = g.obj;   // 點一下文字／尺寸＝修改（手指微晃也算點）
+    askText(a.k === 'dim' ? '尺寸' : '修改文字', a.text, '清空即刪除', t => { pushUndo(); if (t || a.k === 'dim') a.text = t; else rec.ann.splice(rec.ann.indexOf(a), 1); edDraw() }) }
+  else if (g.moved) pushUndo(g.before);
+  else if (g.k === 'wm') openWm();
+}
+edCv.addEventListener('pointerup', edEnd);
+// 系統手勢中斷（通知列、Home 條、來電）：整筆還原，不跳視窗
+edCv.addEventListener('pointercancel', e => { const g = ED?.g; if (!g || g.id !== e.pointerId) return;
+  ED.g = null; clearTimeout(g.timer); applySnap(g.before) });
+$('#edCancel').onclick = () => {
+  if (ED?.undo.length && !confirm(ED.fresh ? '不保留標註，存原照片？' : '放棄這次的修改？')) return;
+  if (!ED?.fresh) return closeEditor();
+  if (ED.undo.length) applySnap(ED.undo[0]);       // 剛拍的「略過」＝存原照片（一樣存相簿、上傳）
+  $('#edSave').onclick();
+};
+function closeEditor(){ if (!ED) return; URL.revokeObjectURL(ED.raw.src); ED = null; $('#ed').classList.remove('on'); sheet(null) }
+$('#edSave').onclick = () => {
+  if (!ED) return;
+  const { id, rec, raw, brd } = ED, cv = exportCanvas(rec, raw, brd), photo = cv.toDataURL('image/jpeg', .85);
+  shareJpeg(photo, fileName(rec.proj, rec.wm.trade || rec.trade, new Date(rec.t)));   // 同一次點擊內跳存相簿選單
+  rec.thumb = thumbOf(cv); rec.edited = Date.now(); delete rec._wm; rec.ann.forEach(a => delete a._bb);
+  closeEditor(); saveEdit(id, rec, photo);
+};
+// 單一交易：只合併編輯欄位到最新紀錄（保留期間寫入的雲端編號）；
+// 還在佇列的同一張 → 換照片並 rev+1（上傳中的話，傳完會自動改送「更新」）；已上傳 → 排「更新」
+async function saveEdit(id, ed, photo){
+  const note = ed.status ? `${ed.status} #${ed.no}` : '';
+  await tx2((q, ph) => ph.get(id).onsuccess = e => {
+    const rec = e.target.result; if (!rec) return;
+    ['ann', 'wm', 'status', 'no', 'trade', 'thumb', 'edited'].forEach(k => rec[k] = ed[k]);
+    if (rec.board && ed.board){ rec.board.x = ed.board.x; rec.board.y = ed.board.y }   // Blob 欄位不從舊物件回寫
+    ph.put(rec, id);
+    let hit = false;
+    q.openCursor().onsuccess = ev => { const c = ev.target.result;
+      if (c){ const b = c.value;
+        if (b.localId === id){ b.photo = photo; b.rev = (b.rev || 0) + 1; delete b.hold;
+          if (b.record){ b.record.note = note; b.record.trade = ed.trade } else { b.note = note; b.trade = ed.trade }
+          c.update(b); hit = true }
+        return c.continue() }
+      if (!hit && rec.cloud) q.add({ action:'update', id:rec.cloud, photo, trade:ed.trade, note, localId:id });
+    } });
+  flush(); toast('已儲存，之後可從左下角「照片」再修改'); refreshLast();
+  if ($('#sheetPhotos').classList.contains('on')) renderPhotos();
+}
+async function deletePhoto(){
+  if (!ED) return; const { id, rec } = ED;
+  const after = rec.status === '改善前' && (await allPhotos()).find(p => p.pair === id);
+  if (!confirm(ED.fresh ? '刪除剛拍的這張？不會存相簿也不會上傳。' : `刪除這張照片？只刪相機的照片清單${rec.cloud ? '，「白板查驗紀錄」裡的那筆會保留' : ''}${after ? `。\n配對的改善後 #${after.no} 會留在「全部」` : ''}。`)) return;
+  const fresh = ED.fresh;
+  await tx2((q, ph) => { ph.delete(id);
+    if (fresh) q.openCursor().onsuccess = ev => { const c = ev.target.result; if (!c) return; if (c.value.localId === id && c.value.hold) c.delete(); c.continue() };
+    if (after) ph.get(after.id).onsuccess = e => { const a = e.target.result; if (a){ a.pair = null; ph.put(a, after.id) } } });
+  closeEditor(); toast('已刪除'); refreshLast(); if (!fresh) openPhotos(false);
+}
+$('#edDel').onclick = deletePhoto;
+
+/* 浮水印設定、文字輸入 */
+function wmChanged(){ if (ED.wmBefore){ pushUndo(ED.wmBefore); ED.wmBefore = null } }   // 真的改了才記一筆復原
+function openWm(){
+  const rec = ED.rec, wm = rec.wm; ED.wmBefore = snap();
+  $('#wNo').value = wm.no || ''; $('#wTrade').value = wm.trade || ''; $('#wDate').value = wm.date || '';
+  $('#wNo').readOnly = ED.paired; $('#wmLock').hidden = !ED.paired;
+  const on = () => chips($('#wmOn'), ['顯示', '不顯示'], wm.on ? '顯示' : '不顯示', v => { wmChanged(); wm.on = v === '顯示'; on(); edDraw() });
+  // 改善後只能從「拍改善後」產生；已配對的照片狀態不能改
+  const opts = ED.paired ? [rec.status] : ['無', '改善前'];
+  const st = () => chips($('#wmSt'), opts, rec.status || '無', v => { if (ED.paired) return; wmChanged(); wm.status = rec.status = v === '無' ? '' : v; wm.on = true; st(); on(); edDraw() });
+  on(); st(); sheet('#sheetWm');
+}
+[['#wNo', 'no'], ['#wTrade', 'trade'], ['#wDate', 'date']].forEach(([s, k]) => $(s).oninput = e => {
+  if (!ED || (k === 'no' && ED.paired)) return; wmChanged();
+  ED.rec.wm[k] = e.target.value; if (k !== 'date') ED.rec[k] = e.target.value;   // 編號、工種同步到紀錄（清單、配對、雲端都用它）
+  edDraw() });
+$('#edWm').onclick = () => ED && openWm();
+let textCb = null;
+function askText(title, val, ph, cb){
+  $('#txtTitle').textContent = title; const i = $('#fText'); i.value = val || ''; i.placeholder = ph; textCb = cb;
+  sheet('#sheetText'); i.focus();
+}
+$('#txtOk').onclick = () => { const cb = textCb; textCb = null; sheet(null); cb?.($('#fText').value.trim()) };
+$('#fText').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('#txtOk').click() };
+
+/* ---------- 啟動 ---------- */
+navigator.storage?.persist?.().catch(()=>{});   // 請瀏覽器不要自動清掉手機裡的照片
+refreshLast().catch(()=>{}); renderModes();
+document.fonts?.ready.then(renderBoard);
+async function releaseHolds(){ await tx('q', 'readwrite', s => { s.openCursor().onsuccess = e => { const c = e.target.result; if (!c) return;
+  if (c.value.hold){ const v = c.value; delete v.hold; c.update(v) } c.continue() } }) }
+loadConfig().then(async () => { loadSigners(); renderBoard(); await releaseHolds().catch(()=>{}); flush(); startCam(); setTimeout(()=> $('#hint').style.opacity = 0, 5000) });
+</script>
+</body>
+</html>
